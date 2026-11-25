@@ -88,7 +88,7 @@ const requestDependencies = {
   './accountState': mock({ clearAccountScopedState() {} }),
   './loginDevices': mock({ buildKugouDeviceCookieString: () => 'mid=test-device' }),
   './authFailure': authFailure,
-  './dialog': mock({ noticeOpen() {} }),
+  './dialog': mock({ noticeOpen() {}, dialogOpen() {} }),
 }
 const sharedRequest = new SourceTextModule(await readFile('src/utils/request.js', 'utf8'), { context })
 await sharedRequest.link(specifier => requestDependencies[specifier])

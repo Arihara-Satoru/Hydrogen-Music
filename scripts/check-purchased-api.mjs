@@ -98,7 +98,7 @@ const dependencies = {
   './accountState': mock({ clearAccountScopedState: async () => {} }),
   './loginDevices': mock({ buildKugouDeviceCookieString: () => '' }),
   './authFailure': authFailure,
-  './dialog': mock({ noticeOpen: text => notices.push(text) }),
+  './dialog': mock({ noticeOpen: text => notices.push(text), dialogOpen() {} }),
 }
 const realRequestModule = new SourceTextModule(await readFile('src/utils/request.js', 'utf8'), { context })
 await realRequestModule.link(name => {

@@ -193,6 +193,7 @@ export async function initializeCurrentAccountSession() {
 
     const refreshed = await refreshLoginToken({ token: getCookie('token'), userid: getCookie('userid') }).catch(() => null)
     if (!isAccountSessionTokenActive(token)) return null
+    if (!isLogin()) return null
     if (Number(refreshed?.status) === 1) updateStoredAuthCookies(refreshed)
     invalidateNcmApiCookieCache()
     const profile = await hydrateAccountSession(token)

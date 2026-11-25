@@ -7,7 +7,7 @@ import { clearAccountScopedState } from './accountState'
 import { buildKugouDeviceCookieString } from './loginDevices'
 import { isAccountAuthFailure } from './authFailure'
 
-import { noticeOpen } from "./dialog";
+import { dialogOpen, noticeOpen } from "./dialog";
 
 const libraryStore = useLibraryStore(pinia)
 
@@ -68,21 +68,37 @@ export function getKugouApiDeviceIdentity() {
   return kugouApiStatus?.device || null
 }
 
-let autoLoggingOut = false
+let autoLoggingOut = null
 
-function triggerAutoLogout(reason) {
-  if (autoLoggingOut) return
-  autoLoggingOut = true
+function matchesCurrentAccount(config) {
+  const account = config?._hydrogenAccountSession
+  return account && account.token === getCookie('token') && account.userid === getCookie('userid')
+}
+
+function triggerAutoLogout() {
+  const sessionKey = JSON.stringify([getCookie('userid'), getCookie('token')])
+  if (autoLoggingOut === sessionKey) return
+  autoLoggingOut = sessionKey
   invalidateNcmApiCookieCache()
 
-  void clearAccountScopedState().finally(() => {
-    setTimeout(() => { autoLoggingOut = false }, 1500)
+  void clearAccountScopedState().catch(error => {
+    console.error('清理失效账号状态失败:', error)
+  }).finally(() => {
+    setTimeout(() => { if (autoLoggingOut === sessionKey) autoLoggingOut = null }, 1500)
   })
 
   const userStore = useUserStore(pinia)
   userStore.appOptionShow = false
 
-  noticeOpen(reason || '登录状态已失效，已自动退出，请重新登录', 3)
+  dialogOpen('登录状态已失效', '已清除失效的账号登录信息，请重新登录。是否现在前往登录页面？', confirmed => {
+    if (!confirmed || isLogin()) return
+    void import('../router/router').then(({ default: router }) => {
+      if (!isLogin()) return router.push({ name: 'login' })
+    }).catch(error => {
+      console.error('打开重新登录页面失败:', error)
+      noticeOpen('请点击右上角头像，选择账号登录', 3)
+    })
+  })
 }
 
 request.interceptors.request.use(async function (config) {
@@ -105,6 +121,9 @@ request.interceptors.request.use(async function (config) {
   ) || requestUrl === '/captcha/sent'
 
   const authCookieString = buildAuthCookieString(apiStatus?.device, !skipAuthCookie && isLogin())
+  config._hydrogenAccountSession = !skipAuthCookie && isLogin()
+    ? { token: getCookie('token'), userid: getCookie('userid') }
+    : null
   if (authCookieString) config.headers.Authorization = authCookieString
 
   if (libraryStore.needTimestamp.indexOf(config.url) != -1) {
@@ -128,12 +147,12 @@ function persistSetCookieHeader(response) {
 }
 
 request.interceptors.response.use(function (response) {
-    persistSetCookieHeader(response)
+    if (matchesCurrentAccount(response?.config)) persistSetCookieHeader(response)
     const url = response?.config?.url || ''
     const data = response?.data
 
-    if (isLogin() && isAccountAuthFailure(data, url, response.status)) {
-      triggerAutoLogout('登录状态已失效，请重新登录')
+    if (isLogin() && matchesCurrentAccount(response?.config) && isAccountAuthFailure(data, url, response.status)) {
+      triggerAutoLogout()
     }
     return data
   }, function (error) {
@@ -142,8 +161,8 @@ request.interceptors.response.use(function (response) {
     const msg = error?.response?.data?.message || error?.response?.data?.msg || error?.response?.data?.errmsg || error?.response?.data?.error
     if (msg) error.message = String(msg)
     const authFailure = isAccountAuthFailure(error?.response?.data, url, status)
-    if (authFailure && isLogin()) {
-      triggerAutoLogout('登录状态已失效，请重新登录')
+    if (authFailure && isLogin() && matchesCurrentAccount(error?.config)) {
+      triggerAutoLogout()
     }
 
     const suppressGlobalNotice = url.startsWith('/listen/together/') || url === '/comment/music/send'
