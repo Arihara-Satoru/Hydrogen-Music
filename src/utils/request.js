@@ -5,6 +5,7 @@ import { useLibraryStore } from '../store/libraryStore'
 import { useUserStore } from '../store/userStore'
 import { clearAccountScopedState } from './accountState'
 import { buildKugouDeviceCookieString } from './loginDevices'
+import { isAccountAuthFailure } from './authFailure'
 
 import { noticeOpen } from "./dialog";
 
@@ -72,6 +73,7 @@ let autoLoggingOut = false
 function triggerAutoLogout(reason) {
   if (autoLoggingOut) return
   autoLoggingOut = true
+  invalidateNcmApiCookieCache()
 
   void clearAccountScopedState().finally(() => {
     setTimeout(() => { autoLoggingOut = false }, 1500)
@@ -97,6 +99,7 @@ request.interceptors.request.use(async function (config) {
   const requestUrl = config.url || ''
   const skipAuthCookie = (
     requestUrl.startsWith('/login/')
+    && requestUrl !== '/login/token'
     && !requestUrl.startsWith('/login/device')
     && requestUrl !== '/login/qr/authorize'
   ) || requestUrl === '/captcha/sent'
@@ -129,13 +132,8 @@ request.interceptors.response.use(function (response) {
     const url = response?.config?.url || ''
     const data = response?.data
 
-    const isAuthApi = url.startsWith('/login') || url === '/logout'
-    if (!isAuthApi && data && typeof data === 'object') {
-      const code = data.code
-      const text = data.msg || data.message || ''
-      if (code === 301 || /需要登录|请先登录|not\s*login|invalid\s*session/i.test(text || '')) {
-        triggerAutoLogout('登录状态已失效，已自动退出')
-      }
+    if (isLogin() && isAccountAuthFailure(data, url, response.status)) {
+      triggerAutoLogout('登录状态已失效，请重新登录')
     }
     return data
   }, function (error) {
@@ -143,15 +141,9 @@ request.interceptors.response.use(function (response) {
     const status = error?.response?.status
     const msg = error?.response?.data?.message || error?.response?.data?.msg || error?.response?.data?.errmsg || error?.response?.data?.error
     if (msg) error.message = String(msg)
-    const code = error?.response?.data?.code
-
-    if (status === 401 || status === 403) {
-      triggerAutoLogout('登录已过期，请重新登录')
-    } else {
-      const text = error?.response?.data?.msg || error?.response?.data?.message || ''
-      if (code === 301 || /需要登录|请先登录|not\s*login|invalid\s*session/i.test(text || '')) {
-        triggerAutoLogout('登录状态已失效，已自动退出')
-      }
+    const authFailure = isAccountAuthFailure(error?.response?.data, url, status)
+    if (authFailure && isLogin()) {
+      triggerAutoLogout('登录状态已失效，请重新登录')
     }
 
     const suppressGlobalNotice = url.startsWith('/listen/together/') || url === '/comment/music/send'
@@ -179,7 +171,7 @@ request.interceptors.response.use(function (response) {
       || url === '/user/verify'
       || url === '/register/dev'
       || url === '/privilege/lite'
-    if (!suppressGlobalNotice) {
+    if (!suppressGlobalNotice && !authFailure) {
       if (msg) noticeOpen(`请求错误：${msg}`, 2)
       else if (status) noticeOpen(`请求错误 (${status})`, 2)
       else noticeOpen('请求错误', 2)

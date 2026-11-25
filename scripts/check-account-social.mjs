@@ -74,6 +74,9 @@ let interceptRequest
 const mock = values => new SyntheticModule(Object.keys(values), function () {
   for (const [key, value] of Object.entries(values)) this.setExport(key, value)
 }, { context })
+const authFailure = new SourceTextModule(await readFile('src/utils/authFailure.js', 'utf8'), { context })
+await authFailure.link(() => { throw new Error('Unexpected auth failure dependency') })
+await authFailure.evaluate()
 const requestDependencies = {
   axios: mock({ default: { create: () => ({ interceptors: {
     request: { use: callback => { interceptRequest = callback } }, response: { use() {} },
@@ -84,6 +87,7 @@ const requestDependencies = {
   '../store/userStore': mock({ useUserStore: () => ({}) }),
   './accountState': mock({ clearAccountScopedState() {} }),
   './loginDevices': mock({ buildKugouDeviceCookieString: () => 'mid=test-device' }),
+  './authFailure': authFailure,
   './dialog': mock({ noticeOpen() {} }),
 }
 const sharedRequest = new SourceTextModule(await readFile('src/utils/request.js', 'utf8'), { context })

@@ -3,7 +3,7 @@ import { getUserPlaylist, getUserProfile, logout } from '../api/user'
 import { refreshLoginToken } from '../api/login'
 import { useUserStore } from '../store/userStore'
 import { resolveFavoritePlaylistMeta, syncFavoritePlaylistLikelist } from './player'
-import { isLogin, setCookies, getCookie } from './authority'
+import { isLogin, setCookies, getCookie, updateStoredAuthCookies } from './authority'
 import { clearAccountScopedState } from './accountState'
 import { invalidateNcmApiCookieCache } from './request'
 import { runDailyVipAutoClaim } from './dailyVipClaim'
@@ -191,7 +191,9 @@ export async function initializeCurrentAccountSession() {
     await clearAccountScopedState({ clearCookies: false, clearSessionCookies: true })
     invalidateNcmApiCookieCache()
 
-    await refreshLoginToken({ token: getCookie('token'), userid: getCookie('userid') }).catch(() => {})
+    const refreshed = await refreshLoginToken({ token: getCookie('token'), userid: getCookie('userid') }).catch(() => null)
+    if (!isAccountSessionTokenActive(token)) return null
+    if (Number(refreshed?.status) === 1) updateStoredAuthCookies(refreshed)
     invalidateNcmApiCookieCache()
     const profile = await hydrateAccountSession(token)
     // 启动时如果已经登录，顺手尝试领取当天 VIP，失败也不阻塞主流程。

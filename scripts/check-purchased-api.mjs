@@ -86,6 +86,9 @@ const axios = mock({ default: { create: () => ({ interceptors: {
   request: { use() {} }, response: { use(success, failure) { rejectResponse = failure } },
 } }) } })
 const auth = mock({ getCookie() {}, isLogin: () => false, updateStoredAuthCookies: () => ({}) })
+const authFailure = new SourceTextModule(await readFile('src/utils/authFailure.js', 'utf8'), { context })
+await authFailure.link(() => { throw new Error('Unexpected auth failure dependency') })
+await authFailure.evaluate()
 const dependencies = {
   axios,
   '../utils/authority': auth,
@@ -94,6 +97,7 @@ const dependencies = {
   '../store/userStore': mock({ useUserStore: () => ({}) }),
   './accountState': mock({ clearAccountScopedState: async () => {} }),
   './loginDevices': mock({ buildKugouDeviceCookieString: () => '' }),
+  './authFailure': authFailure,
   './dialog': mock({ noticeOpen: text => notices.push(text) }),
 }
 const realRequestModule = new SourceTextModule(await readFile('src/utils/request.js', 'utf8'), { context })

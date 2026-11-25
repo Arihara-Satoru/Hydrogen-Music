@@ -51,6 +51,14 @@ export function setCookies(data) {
 
 export function updateStoredAuthCookies(data) {
   const cookieMap = extractAuthCookieValues(data?.cookie || '')
+  // XHR 不一定能读取 Set-Cookie；续期接口也会在 JSON 中返回新凭证。
+  const payload = data?.data || data || {}
+  AUTH_COOKIE_KEYS.forEach((key) => {
+    const value = payload[key]
+    if (value !== undefined && value !== null && value !== '' && value !== 'undefined') {
+      cookieMap[key] = String(value)
+    }
+  })
   persistAuthCookies(cookieMap)
   return cookieMap
 }

@@ -19,6 +19,7 @@ const check = (id, group, title, options = {}) => ({
 
 export const checks = [
   check('account-social', 'logic', '账号资料、社交及 QQ 会话', { vmModules: true }),
+  check('account-auth', 'logic', '登录续期凭证与过期响应处理', { vmModules: true }),
   check('adaptive-loudness', 'logic', '实时响度 DSP 与校准'),
   check('animation-cpu-profiler', 'logic', '动画 CPU 采样生命周期', { extension: 'cjs' }),
   check('animation-report', 'logic', '动画报告保存与校验', { extension: 'cjs' }),

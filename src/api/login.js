@@ -156,7 +156,7 @@ export function refreshLoginToken({ token, userid } = {}) {
     return request({
         url: '/login/token',
         method: 'get',
-        params: { token, userid },
+        params: withTimestamp({ token, userid }),
     })
 }
 
