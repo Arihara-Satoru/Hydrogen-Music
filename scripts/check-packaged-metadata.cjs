@@ -28,7 +28,12 @@ function verifyAsar(asarPath) {
 }
 
 async function verifyPackagedMetadata(context) {
-  verifyAsar(path.join(context.packager.getResourcesDir(context.appOutDir), 'app.asar'))
+  const resources = context.packager.getResourcesDir(context.appOutDir)
+  const executable = context.electronPlatformName === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+  if (!require('fs').existsSync(path.join(resources, 'ffmpeg', executable))) {
+    throw new Error('Missing packaged FFmpeg. Build the target runtime with bash scripts/ffmpeg/build.sh before packaging.')
+  }
+  verifyAsar(path.join(resources, 'app.asar'))
 }
 
 if (require.main === module) {

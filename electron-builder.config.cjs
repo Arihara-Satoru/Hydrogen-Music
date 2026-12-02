@@ -111,9 +111,12 @@ module.exports = {
   electronLanguages: ['en', 'en-US', 'zh_CN', 'zh_TW', 'zh-CN', 'zh-TW'],
   asarUnpack: [
     '**/node_modules/sharp/**',
-    '**/node_modules/ffmpeg-static/**',
   ],
   extraResources: [
+    {
+      from: 'resources/ffmpeg/${os}-${arch}',
+      to: 'ffmpeg',
+    },
     {
       from: resolveApiResourcePath(),
       to: 'KuGouMusicApi',

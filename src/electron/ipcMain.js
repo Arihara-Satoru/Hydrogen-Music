@@ -16,7 +16,9 @@ const { loadRemoteAudioMetadata } = require("./remoteAudioMetadata");
 const { spawn } = require("child_process");
 const { loadLocalLyricPayload } = require("./localLyrics");
 const { listSystemFonts } = require("./systemFonts");
-const ffmpegPath = require("ffmpeg-static");
+const ffmpegPath = require("electron").app.isPackaged
+  ? path.join(process.resourcesPath, "ffmpeg", process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg")
+  : require("ffmpeg-static");
 const sharp = require("sharp");
 // const jsmediatags = require("jsmediatags");
 const registerShortcuts = require("./shortcuts");

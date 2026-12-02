@@ -102,7 +102,27 @@ jobs:
 
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y rpm
+        run: sudo apt-get update && sudo apt-get install -y rpm build-essential nasm pkg-config
+
+      - name: Install macOS FFmpeg build tools
+        if: runner.os == 'macOS'
+        run: brew install nasm pkg-config
+
+      - name: Install Windows FFmpeg build tools
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: make diffutils perl mingw-w64-x86_64-gcc mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf
+
+      - name: Build video FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: bash scripts/ffmpeg/build.sh
+
+      - name: Build video FFmpeg (macOS / Linux)
+        if: runner.os != 'Windows'
+        run: bash scripts/ffmpeg/build.sh
 
       - name: Install KuGouMusicApi dependencies
         working-directory: KuGouMusicApi
@@ -114,6 +134,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+
+      - name: Verify HEVC background video transcoding
+        run: node scripts/ffmpeg/check.cjs
 
       - name: Build application
         run: pnpm run dist -- ${{ matrix.target }}

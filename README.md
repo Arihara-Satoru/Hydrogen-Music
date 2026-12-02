@@ -252,6 +252,8 @@ pnpm run build
 
 打包命令会先构建本地 KuGouMusicApi，再构建前端与桌面安装包，请确保后端源码及依赖已准备完毕。
 
+首次本地打包或更新 FFmpeg 构建配置后，先在目标系统和架构运行 `bash scripts/ffmpeg/build.sh`。它会校验源码并生成 `resources/ffmpeg/` 下的视频转码程序和许可证。Linux 需要 `build-essential nasm pkg-config`，macOS 需要 Xcode 命令行工具及 `nasm pkg-config`；Windows 请使用 MSYS2 MINGW64，所需软件包见 `.github/workflows/release.yml`。发布工作流会自动完成此步骤。日常开发和媒体测试仍使用 `ffmpeg-static`。
+
 ```shell
 # 在当前系统打包对应平台
 pnpm run dist
