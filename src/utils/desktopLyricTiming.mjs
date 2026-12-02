@@ -36,6 +36,37 @@ export function calculateLyricWordProgress(word, currentTime) {
     return duration > 0 ? clampPercentage(((now - start) / duration) * 100) : 100;
 }
 
+const cjkCharacter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+export function buildDesktopLyricGlyphs(words) {
+    let index = 0;
+    return words.flatMap(word => {
+        // Keep untimed letters inside a Latin word together for shaping and wrapping.
+        const pieces = cjkCharacter.test(word.text)
+            ? Array.from(graphemes.segment(word.text), part => part.segment)
+            : [word.text];
+        return pieces.map((text, part) => {
+            const i = index++;
+            return {
+                text, word, part, parts: pieces.length,
+                end: word.startTime + word.duration,
+                x: (i % 2 ? 1 : -1) * (2 + (i * 5 % 7)),
+                y: -(10 + (i * 7 % 13)),
+                angle: (i % 2 ? 1 : -1) * (2 + (i * 5 % 7) / 2),
+            };
+        });
+    });
+}
+
+export const DESKTOP_LYRIC_FLOAT_SECONDS = 0.3;
+
+export function calculateDesktopLyricFloat(glyph, time, motionStart) {
+    if (time < glyph.end) return 0;
+    if (glyph.end <= motionStart) return 1;
+    return Math.min(1, (time - glyph.end) / DESKTOP_LYRIC_FLOAT_SECONDS);
+}
+
 export function interpolateLyricTime(snapshot, timestamp, playing, duration = 0) {
     const base = Math.max(0, Number(snapshot?.currentTime) || 0);
     const elapsed = playing && snapshot?.advancing !== false

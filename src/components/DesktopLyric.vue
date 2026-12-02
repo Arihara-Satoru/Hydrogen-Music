@@ -124,6 +124,7 @@
             </header>
 
             <main
+                ref="lyricStage"
                 class="lyric-stage"
                 data-tour="desktop-lyrics"
                 :class="{ 'native-drag': nativeDragEnabled && (compactMode || transparentMode) }"
@@ -132,11 +133,29 @@
             >
                 <div class="stage-guides" aria-hidden="true"></div>
 
+                <p
+                    v-if="floatingTail"
+                    class="current-line__text current-line__text--timed lyric-tail"
+                    :style="floatingTail.position"
+                    aria-hidden="true"
+                >
+                    <span
+                        v-for="(glyph, index) in floatingTail.glyphs"
+                        :key="index"
+                        class="lyric-slot"
+                    ><span
+                        class="lyric-word"
+                        :data-text="glyph.text"
+                        :style="glyphStyle(glyph, floatingTail.handoffTime)"
+                    >{{ glyph.text }}</span></span>
+                </p>
+
                 <div class="lyric-stack">
-                    <Transition name="line-wipe" mode="out-in" :duration="hasWordTimings ? 0 : undefined">
+                    <Transition name="line-wipe" :mode="hasWordTimings ? undefined : 'out-in'" :css="!hasWordTimings">
                         <article
                             :key="lineKey"
                             class="current-line"
+                            :class="{ 'current-line--timed': currentLyricWords.length }"
                             aria-live="polite"
                             aria-atomic="true"
                         >
@@ -152,13 +171,15 @@
                             >
                                 <template v-if="currentLyricWords.length">
                                     <span
-                                        v-for="(word, index) in currentLyricWords"
+                                        v-for="(glyph, index) in currentLyricGlyphs"
                                         :key="index"
-                                        class="lyric-word"
-                                        :data-text="word.text"
-                                        :style="{ '--word-progress': `${calculateLyricWordProgress(word, lyricTime)}%` }"
+                                        class="lyric-slot"
                                         aria-hidden="true"
-                                    >{{ word.text }}</span>
+                                    ><span
+                                        class="lyric-word"
+                                        :data-text="glyph.text"
+                                        :style="glyphStyle(glyph)"
+                                    >{{ glyph.text }}</span></span>
                                 </template>
                                 <template v-else>{{ currentLyricText }}</template>
                             </p>
@@ -175,10 +196,10 @@
                         </article>
                     </Transition>
 
-                    <Transition name="next-shift" mode="out-in">
-                        <section v-if="nextLyricText" :key="`next-${lineKey}`" class="next-line">
+                    <Transition :name="hasWordTimings ? 'next-preview' : 'next-shift'" :mode="hasWordTimings ? undefined : 'out-in'">
+                        <section v-if="nextLyricText || hasWordTimings" :key="`next-${lineKey}`" class="next-line" :aria-hidden="!nextLyricText || undefined">
                             <span class="next-line__label">NEXT / 下一句</span>
-                            <p>{{ nextLyricText }}</p>
+                            <p>{{ nextLyricText || '\u00a0' }}</p>
                         </section>
                     </Transition>
                 </div>
@@ -429,7 +450,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getSongDisplayName } from '../utils/songName';
 import {
-    calculateLyricLineProgress, calculateLyricWordProgress, clampPercentage,
+    buildDesktopLyricGlyphs, calculateDesktopLyricFloat, calculateLyricLineProgress,
+    calculateLyricWordProgress, clampPercentage, DESKTOP_LYRIC_FLOAT_SECONDS,
     interpolateLyricTime, normalizeLyricWords, resolveDesktopLyricLine,
 } from '../utils/desktopLyricTiming.mjs';
 import { findLyricIndexAtTime } from '../utils/lyricCore';
@@ -569,6 +591,19 @@ let onboardingOriginalBounds = null;
 let onboardingResizeTask = Promise.resolve();
 let lyricClockFrame = null;
 let lyricClockSnapshot = null;
+const lyricStage = ref(null);
+const motionStart = ref(-Infinity);
+const lyricRevision = ref(0);
+const floatingTail = ref(null);
+const reducedLyricMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let promotion = null;
+
+const resetLyricMotion = time => {
+    motionStart.value = time;
+    floatingTail.value = null;
+    promotion?.cancel();
+    promotion = null;
+};
 
 const hasWordTimings = computed(() => lyricsArray.value.some(row => row.words?.length));
 
@@ -587,7 +622,7 @@ const updateLyricClock = () => {
 
 watch([playing, hasWordTimings], () => {
     stopLyricClock();
-    updateLyricClock();
+    if (playing.value && hasWordTimings.value) lyricClockFrame = window.requestAnimationFrame(updateLyricClock);
 });
 
 const persistDesktopLyricConfig = bounds => {
@@ -651,6 +686,22 @@ const currentLyricWords = computed(() => {
     if (!currentSong.value) return [];
     return resolveDesktopLyricLine(lyricsArray.value[displayedLyricIndex.value], selectedLyricType.value).words;
 });
+const currentLyricGlyphs = computed(() => buildDesktopLyricGlyphs(currentLyricWords.value));
+
+const glyphStyle = (glyph, handoffTime) => {
+    const progress = calculateLyricWordProgress(glyph.word, lyricTime.value);
+    const fill = clampPercentage(progress * glyph.parts - glyph.part * 100);
+    const tailVisible = handoffTime === undefined || glyph.end <= handoffTime;
+    const float = tailVisible ? calculateDesktopLyricFloat(glyph, lyricTime.value, motionStart.value) : 1;
+    const travel = 1 - (1 - float) ** 2;
+    return {
+        '--word-progress': `${fill}%`,
+        '--word-opacity': 1 - float,
+        '--word-x': `${glyph.x * travel}px`,
+        '--word-y': `${glyph.y * travel}px`,
+        '--word-angle': `${glyph.angle * travel}deg`,
+    };
+};
 
 const currentLyricText = computed(() => {
     if (!currentSong.value) return '等待播放';
@@ -722,8 +773,60 @@ const formattedCurrentTime = computed(() => formatClock(displayedCurrentTime.val
 const formattedDuration = computed(() => formatClock(duration.value));
 const timelineValueText = computed(() => `${formattedCurrentTime.value} / ${formattedDuration.value}`);
 const lineKey = computed(
-    () => `${currentSong.value?.name || 'idle'}-${displayedLyricIndex.value}-${selectedLyricType.value}`,
+    () => `${lyricRevision.value}-${displayedLyricIndex.value}-${selectedLyricType.value}`,
 );
+
+watch(selectedLyricType, () => resetLyricMotion(lyricTime.value));
+watch(lyricTime, time => {
+    if (floatingTail.value && time >= floatingTail.value.handoffTime + DESKTOP_LYRIC_FLOAT_SECONDS) {
+        floatingTail.value = null;
+    }
+});
+
+watch([displayedLyricIndex, lyricsArray, selectedLyricType], async ([index, rows, type], [previousIndex, previousRows, previousType]) => {
+    const stage = lyricStage.value;
+    const row = rows[index];
+    if (!stage || !hasWordTimings.value || !playing.value || reducedLyricMotion.matches ||
+        rows !== previousRows || type !== previousType || previousIndex < 0 || index !== previousIndex + 1 || !row ||
+        lyricClockSnapshot?.advancing === false || row.time <= motionStart.value) return;
+
+    const previous = resolveDesktopLyricLine(rows[previousIndex], type);
+    const upcoming = stage.querySelector('.next-line:not(.next-preview-leave-active) p');
+    const outgoing = stage.querySelector('.current-line .current-line__text');
+    if (!upcoming || !outgoing || (!previous.words.length && !currentLyricWords.value.length)) return;
+    const previewRect = upcoming.getBoundingClientRect();
+    const previewFontSize = parseFloat(getComputedStyle(upcoming).fontSize);
+    const outgoingRect = outgoing.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const handoffTime = lyricTime.value;
+    const glyphs = buildDesktopLyricGlyphs(previous.words);
+    // Keep the departing glyphs in their original wrapping and outside the new row's layout.
+    if (glyphs.some(glyph => glyph.end <= handoffTime && calculateDesktopLyricFloat(glyph, handoffTime, motionStart.value) < 1)) {
+        floatingTail.value = {
+            glyphs, handoffTime,
+            position: {
+                left: `${outgoingRect.left - stageRect.left}px`,
+                top: `${outgoingRect.top - stageRect.top}px`,
+                width: `${outgoingRect.width}px`,
+                height: `${outgoingRect.height}px`,
+            },
+        };
+    }
+
+    if (!currentLyricWords.value.length) return;
+    const key = lineKey.value;
+    await nextTick();
+    if (key !== lineKey.value || rows[index].time <= motionStart.value) return;
+    const incoming = stage.querySelector('.current-line .current-line__text');
+    if (!incoming) return;
+    const rect = incoming.getBoundingClientRect();
+    const scale = previewFontSize / parseFloat(getComputedStyle(incoming).fontSize);
+    promotion?.cancel();
+    promotion = incoming.animate([
+        { transform: `translate(${previewRect.left - rect.left}px, ${previewRect.top - rect.top}px) scale(${scale})`, transformOrigin: 'top left' },
+        { transform: 'none', transformOrigin: 'top left' },
+    ], { duration: 190, easing: 'cubic-bezier(.22, .8, .2, 1)' });
+});
 
 const rootClasses = computed(() => ({
     'is-playing': playing.value,
@@ -733,7 +836,6 @@ const rootClasses = computed(() => ({
     'is-resizing': isResizing.value,
     'is-seeking': seekPreviewTime.value !== null,
     'has-cover': Boolean(coverUrl.value),
-    'has-word-timings': hasWordTimings.value,
     'is-empty': !currentSong.value || lyricsArray.value.length === 0,
     'is-compact': compactMode.value,
     'is-transparent': transparentMode.value,
@@ -762,6 +864,8 @@ const handleLyricUpdate = (_event, data) => {
     if (!data || typeof data !== 'object') return;
 
     if (data.type === 'song-change') {
+        lyricRevision.value += 1;
+        resetLyricMotion(0);
         currentSong.value =
             data.song && typeof data.song === 'object'
                 ? {
@@ -795,11 +899,16 @@ const handleLyricUpdate = (_event, data) => {
     if (data.type === 'lyric-progress') {
         const nextIndex = Number(data.currentIndex);
         currentLyricIndex.value = Number.isInteger(nextIndex) ? nextIndex : -1;
-        currentTime.value = Math.max(0, Number(data.currentTime) || 0);
+        const nextTime = Math.max(0, Number(data.currentTime) || 0);
+        const receivedAt = performance.now();
+        const expectedTime = lyricTime.value;
+        // IPC sampling jitter is small; a discontinuity should not replay the words skipped by a seek.
+        if (!lyricClockSnapshot || Math.abs(nextTime - expectedTime) > 0.15) resetLyricMotion(nextTime);
+        currentTime.value = nextTime;
         duration.value = Math.max(0, Number(data.duration) || 0);
         lyricClockSnapshot = {
             currentTime: currentTime.value,
-            receivedAt: performance.now(),
+            receivedAt,
             playbackRate: Number(data.playbackRate) || 1,
             advancing: data.advancing !== false,
         };
@@ -1006,6 +1115,7 @@ const commitTimelineSeek = event => {
     }
 
     const targetTime = clampTimelineTime(seekPreviewTime.value ?? event.currentTarget.value);
+    resetLyricMotion(targetTime);
     currentTime.value = targetTime;
     trackProgress.value = clampPercentage((targetTime / duration.value) * 100);
     seekPreviewTime.value = null;
@@ -1288,6 +1398,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     stopLyricClock();
+    promotion?.cancel();
     persistCurrentBrowserBounds();
     setMouseEventsIgnored(false);
     finishDrag();
@@ -1921,10 +2032,45 @@ button:focus-visible {
     content: none;
 }
 
+.current-line--timed {
+    overflow: visible;
+    clip-path: none;
+    background: linear-gradient(225deg, transparent 12.7px, var(--ef-dock) 0);
+}
+
+.current-line__text.current-line__text--timed {
+    overflow: visible;
+    clip-path: inset(-28px -10px -2px);
+}
+
+.lyric-slot {
+    display: inline-block;
+    white-space: pre;
+}
+
 .lyric-word {
     position: relative;
     display: inline-block;
-    white-space: pre;
+}
+
+.lyric-tail {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    color: var(--ef-on-dock);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .lyric-word {
+        opacity: var(--word-opacity);
+        transform: translate(var(--word-x), var(--word-y)) rotate(var(--word-angle));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lyric-tail {
+        display: none;
+    }
 }
 
 .lyric-word::after {
@@ -2759,16 +2905,17 @@ button:focus-visible {
     transform: translateX(12px);
 }
 
-.has-word-timings .line-wipe-enter-active,
-.has-word-timings .line-wipe-leave-active {
-    transition: none;
+.next-preview-enter-active {
+    transition: opacity 180ms ease 70ms;
 }
 
-.has-word-timings .line-wipe-enter-from,
-.has-word-timings .line-wipe-leave-to {
-    opacity: 1;
-    clip-path: none;
-    transform: none;
+.next-preview-leave-active {
+    display: none !important;
+}
+
+.next-preview-enter-from,
+.next-line[aria-hidden='true'] {
+    opacity: 0;
 }
 
 .next-shift-enter-from,
@@ -3455,6 +3602,10 @@ button:focus-visible {
 
     .field-shell::after {
         display: none;
+    }
+
+    .next-preview-enter-active {
+        transition-delay: 0ms;
     }
 }
 
