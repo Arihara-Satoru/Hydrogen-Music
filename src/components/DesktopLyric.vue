@@ -428,6 +428,20 @@
                         </div>
                     </fieldset>
 
+                    <fieldset class="control-group lyric-sync-group">
+                        <legend>歌词同步 <span>SYNC</span></legend>
+                        <div class="font-stepper lyric-sync-stepper">
+                            <button type="button" aria-label="歌词延后 0.1 秒" title="歌词延后 0.1 秒"
+                                :disabled="lyricOffsetMs <= -LYRIC_OFFSET_LIMIT_MS" @click="adjustLyricOffset(-100)">−</button>
+                            <button type="button" class="lyric-sync-reset" title="重置歌词同步"
+                                :aria-label="`${lyricOffsetLabel}，重置歌词同步`" @click="lyricOffsetMs = 0">
+                                <span aria-live="polite">{{ lyricOffsetLabel }}</span>
+                            </button>
+                            <button type="button" aria-label="歌词提前 0.1 秒" title="歌词提前 0.1 秒"
+                                :disabled="lyricOffsetMs >= LYRIC_OFFSET_LIMIT_MS" @click="adjustLyricOffset(100)">＋</button>
+                        </div>
+                    </fieldset>
+
                     <fieldset class="control-group dock-actions-group">
                         <legend>
                             窗口控制
@@ -483,6 +497,10 @@ const WINDOW_LIMITS = Object.freeze({
 });
 
 const DESKTOP_LYRIC_CONFIG_KEY = 'hydrogen:desktop-lyric-config:v1';
+const LYRIC_OFFSET_LIMIT_MS = 5000;
+const normalizeLyricOffset = value => Number.isFinite(value)
+    ? Math.min(LYRIC_OFFSET_LIMIT_MS, Math.max(-LYRIC_OFFSET_LIMIT_MS, Math.round(value / 100) * 100))
+    : 0;
 const DEFAULT_LYRIC_COLOR = '#fffa00';
 const LYRIC_COLOR_PRESETS = Object.freeze([
     { label: '终末黄', value: '#fffa00' },
@@ -516,6 +534,7 @@ const loadDesktopLyricConfig = () => {
             locked: value.locked === true,
             lyricFontSize: Number.isFinite(fontSize) ? Math.max(18, Math.min(52, fontSize)) : 28,
             lyricColor: color,
+            lyricOffsetMs: normalizeLyricOffset(value.lyricOffsetMs),
             followCoverColor: value.followCoverColor === true,
             selectedLyricType: lyricType,
             compactMode: value.compactMode === true,
@@ -534,7 +553,18 @@ const lyricsArray = ref([]);
 const currentLyricIndex = ref(-1);
 const trackProgress = ref(0);
 const currentTime = ref(0);
-const lyricTime = ref(0);
+const lyricAudioTime = ref(0);
+const lyricOffsetMs = ref(savedConfig.lyricOffsetMs ?? 0);
+const lyricOffsetSeconds = computed(() => lyricOffsetMs.value / 1000);
+const lyricTime = computed(() => lyricAudioTime.value + lyricOffsetSeconds.value);
+const lyricOffsetLabel = computed(() => {
+    const offset = lyricOffsetSeconds.value;
+    if (offset === 0) return '0.0 秒';
+    return `${offset > 0 ? '提前' : '延后'} ${Math.abs(offset).toFixed(1)} 秒`;
+});
+const adjustLyricOffset = delta => {
+    lyricOffsetMs.value = normalizeLyricOffset(lyricOffsetMs.value + delta);
+};
 const duration = ref(0);
 const playing = ref(false);
 const locked = ref(savedConfig.locked ?? false);
@@ -626,6 +656,8 @@ const resetLyricMotion = time => {
 };
 
 const hasWordTimings = computed(() => lyricsArray.value.some(row => row.words?.length));
+const usesLyricClock = computed(() => hasWordTimings.value || lyricOffsetMs.value !== 0);
+watch(lyricOffsetMs, () => resetLyricMotion(lyricTime.value), { flush: 'sync' });
 
 const stopLyricClock = () => {
     if (lyricClockFrame !== null) window.cancelAnimationFrame(lyricClockFrame);
@@ -635,14 +667,14 @@ const stopLyricClock = () => {
 const updateLyricClock = () => {
     lyricClockFrame = null;
     if (lyricClockSnapshot) {
-        lyricTime.value = interpolateLyricTime(lyricClockSnapshot, performance.now(), playing.value, duration.value);
+        lyricAudioTime.value = interpolateLyricTime(lyricClockSnapshot, performance.now(), playing.value, duration.value);
     }
-    if (playing.value && hasWordTimings.value) lyricClockFrame = window.requestAnimationFrame(updateLyricClock);
+    if (playing.value && usesLyricClock.value) lyricClockFrame = window.requestAnimationFrame(updateLyricClock);
 };
 
-watch([playing, hasWordTimings], () => {
+watch([playing, usesLyricClock], () => {
     stopLyricClock();
-    if (playing.value && hasWordTimings.value) lyricClockFrame = window.requestAnimationFrame(updateLyricClock);
+    if (playing.value && usesLyricClock.value) lyricClockFrame = window.requestAnimationFrame(updateLyricClock);
 });
 
 const persistDesktopLyricConfig = bounds => {
@@ -655,6 +687,7 @@ const persistDesktopLyricConfig = bounds => {
                 locked: locked.value,
                 lyricFontSize: lyricFontSize.value,
                 lyricColor: lyricColor.value,
+                lyricOffsetMs: lyricOffsetMs.value,
                 followCoverColor: followCoverColor.value,
                 selectedLyricType: selectedLyricType.value,
                 compactMode: compactMode.value,
@@ -666,7 +699,7 @@ const persistDesktopLyricConfig = bounds => {
 };
 
 watch(
-    [locked, lyricFontSize, selectedLyricType, compactMode, transparentMode, lyricColor, followCoverColor],
+    [locked, lyricFontSize, selectedLyricType, compactMode, transparentMode, lyricColor, followCoverColor, lyricOffsetMs],
     () => persistDesktopLyricConfig(),
     { flush: 'sync' },
 );
@@ -692,7 +725,7 @@ const activeLyricType = computed(
 const displayedLyricIndex = computed(() => {
     if (!lyricsArray.value.length) return -1;
     // Word-timed lines use the local audio clock, without the main view's 200ms preview bias.
-    if (hasWordTimings.value) return findLyricIndexAtTime(lyricsArray.value, lyricTime.value, 0);
+    if (usesLyricClock.value) return findLyricIndexAtTime(lyricsArray.value, lyricTime.value, hasWordTimings.value ? 0 : 0.2);
     if (currentLyricIndex.value >= 0 && currentLyricIndex.value < lyricsArray.value.length) {
         return currentLyricIndex.value;
     }
@@ -776,8 +809,8 @@ const formattedTotalLines = computed(() => String(lyricsArray.value.length).padS
 const lineProgress = computed(() =>
     calculateLyricLineProgress(
         lyricsArray.value,
-        hasWordTimings.value ? displayedLyricIndex.value : currentLyricIndex.value,
-        hasWordTimings.value ? lyricTime.value : currentTime.value,
+        usesLyricClock.value ? displayedLyricIndex.value : currentLyricIndex.value,
+        usesLyricClock.value ? lyricTime.value : currentTime.value,
         duration.value,
     ),
 );
@@ -916,7 +949,7 @@ const handleLyricUpdate = (_event, data) => {
 
     if (data.type === 'song-change') {
         lyricRevision.value += 1;
-        resetLyricMotion(0);
+        resetLyricMotion(lyricOffsetSeconds.value);
         currentSong.value =
             data.song && typeof data.song === 'object'
                 ? {
@@ -937,7 +970,7 @@ const handleLyricUpdate = (_event, data) => {
             : [];
         currentLyricIndex.value = -1;
         currentTime.value = 0;
-        lyricTime.value = 0;
+        lyricAudioTime.value = 0;
         lyricClockSnapshot = null;
         duration.value = 0;
         trackProgress.value = 0;
@@ -952,9 +985,11 @@ const handleLyricUpdate = (_event, data) => {
         currentLyricIndex.value = Number.isInteger(nextIndex) ? nextIndex : -1;
         const nextTime = Math.max(0, Number(data.currentTime) || 0);
         const receivedAt = performance.now();
-        const expectedTime = lyricTime.value;
+        const expectedTime = lyricAudioTime.value;
         // IPC sampling jitter is small; a discontinuity should not replay the words skipped by a seek.
-        if (!lyricClockSnapshot || Math.abs(nextTime - expectedTime) > 0.15) resetLyricMotion(nextTime);
+        if (!lyricClockSnapshot || Math.abs(nextTime - expectedTime) > 0.15) {
+            resetLyricMotion(nextTime + lyricOffsetSeconds.value);
+        }
         currentTime.value = nextTime;
         duration.value = Math.max(0, Number(data.duration) || 0);
         lyricClockSnapshot = {
@@ -963,7 +998,7 @@ const handleLyricUpdate = (_event, data) => {
             playbackRate: Number(data.playbackRate) || 1,
             advancing: data.advancing !== false,
         };
-        lyricTime.value = currentTime.value;
+        lyricAudioTime.value = currentTime.value;
         trackProgress.value =
             duration.value > 0
                 ? clampPercentage((currentTime.value / duration.value) * 100)
@@ -990,6 +1025,7 @@ const applyQaState = () => {
     ];
     currentLyricIndex.value = 1;
     currentTime.value = 37;
+    lyricAudioTime.value = currentTime.value;
     duration.value = 186;
     trackProgress.value = clampPercentage((currentTime.value / duration.value) * 100);
     playing.value = true;
@@ -1166,7 +1202,7 @@ const commitTimelineSeek = event => {
     }
 
     const targetTime = clampTimelineTime(seekPreviewTime.value ?? event.currentTarget.value);
-    resetLyricMotion(targetTime);
+    resetLyricMotion(targetTime + lyricOffsetSeconds.value);
     currentTime.value = targetTime;
     trackProgress.value = clampPercentage((targetTime / duration.value) * 100);
     seekPreviewTime.value = null;
@@ -2575,6 +2611,23 @@ button:focus-visible {
 
 .font-stepper button:hover {
     background-color: var(--ef-rule) !important;
+}
+
+.lyric-sync-stepper .lyric-sync-reset {
+    width: 100%;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.lyric-sync-stepper button:focus-visible {
+    outline: 2px solid var(--ef-ink) !important;
+    outline-offset: 2px;
+}
+
+.lyric-sync-stepper button:disabled {
+    opacity: .45;
+    cursor: default;
 }
 
 .control-group {

@@ -195,6 +195,13 @@ app.whenReady().then(async () => {
         await run('await song(); await progress(14.5); await frames(5);');
 
         await run(`document.querySelector('button[aria-label="打开桌面歌词设置"]').click(); await frames(2);`);
+        await run(`await progress(10.25); document.querySelector('.lyric-sync-stepper button:last-child').click(); await frames(2);`);
+        assert.ok(Math.abs(await run('readWords()[0].progress') - 70) < 0.001, 'advancing sync moves word fill forward immediately');
+        await run(`document.querySelector('.lyric-sync-reset').click(); await frames(2);`);
+        assert.equal(await run('readWords()[0].progress'), 50, 'reset restores original word timing');
+        await run(`document.querySelector('.lyric-sync-stepper button:first-child').click(); await frames(2);`);
+        assert.ok(Math.abs(await run('readWords()[0].progress') - 30) < 0.001, 'delaying sync moves word fill backwards');
+        await run(`document.querySelector('.lyric-sync-reset').click(); await progress(14.5); await frames(5);`);
         await run(`document.querySelector('input[value="trans"]').click(); await frames(5);`);
         assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), 'Next');
         assert.equal(await run('readWords().length'), 0, 'translation never borrows original word timing');
@@ -233,6 +240,10 @@ app.whenReady().then(async () => {
         await run('await song(); await progress(12.5); await frames(5);');
         await run('song(false); await progress(10.5); await frames(30);');
         assert.equal(await run('readWords().length'), 0, 'ordinary LRC fallback still renders');
+        assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), '你好');
+        await run(`await progress(13.75); if (!document.querySelector('.lyric-sync-stepper')) document.querySelector('button[aria-label="打开桌面歌词设置"]').click(); await frames(4); document.querySelector('.lyric-sync-stepper button:last-child').click(); await frames(30);`);
+        assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), '下句', 'offset also shifts plain LRC line selection');
+        await run(`document.querySelector('.lyric-sync-reset').click(); await frames(30);`);
         assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), '你好');
         console.log('Desktop word check: follow cover colors');
         const colors = await run(`
