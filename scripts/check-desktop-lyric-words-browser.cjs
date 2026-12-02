@@ -42,7 +42,7 @@ app.whenReady().then(async () => {
             window.send = async data => { update(null, data); await nextTick(); await new Promise(requestAnimationFrame); };
             window.song = async (timed = true) => window.send({type:'song-change',song:{name:'逐字测试',ar:[{name:'Hydrogen'}]},lyrics:timed?lines:lines.map(({words,...row})=>row)});
             window.progress = (time, extra = {}) => window.send({type:'lyric-progress',currentIndex:0,currentTime:time,duration:30,playbackRate:1,...extra});
-            window.readWords = () => [...document.querySelectorAll('.lyric-word')].map(el=>({text:el.textContent,progress:parseFloat(el.style.getPropertyValue('--word-progress')),clip:getComputedStyle(el,'::after').clipPath,color:getComputedStyle(el,'::after').color}));
+            window.readWords = () => [...document.querySelectorAll('.current-line .lyric-word')].map(el=>({text:el.textContent,progress:parseFloat(el.style.getPropertyValue('--word-progress')),clip:getComputedStyle(el,'::after').clipPath,color:getComputedStyle(el,'::after').color}));
             window.frames = async count => {for(let i=0;i<count;i++)await new Promise(requestAnimationFrame);};
             window.unmount = () => instance.unmount();
             window.checkBridge = async () => {
@@ -131,6 +131,69 @@ app.whenReady().then(async () => {
         await run('await progress(14.5); await frames(5);');
         assert.deepEqual(await run('readWords().map(word=>word.text)'), ['下', '句'], 'line switches immediately without the main-view index');
 
+        console.log('Desktop word check: float and next-line handoff');
+        const motion = await run(`
+            const now = performance.now.bind(performance);
+            let simulatedNow = now();
+            performance.now = () => simulatedNow;
+            try {
+                await send({type:'song-change',song:{name:'飘字测试'},lyrics:[
+                    {time:10,lyric:'你好啊',words:[{text:'你好',startTime:10,duration:1},{text:'啊',startTime:11,duration:.1}]},
+                    {time:11.15,lyric:'下来',words:[{text:'下来',startTime:11.15,duration:.5}]},
+                    {time:12,lyric:'然后',words:[{text:'然后',startTime:12,duration:.5}]},
+                ]});
+                await progress(10.95);
+                await send({type:'play-state',playing:true});
+                const slots = [...document.querySelectorAll('.current-line .lyric-slot')];
+                const slotX = slots.map(el=>el.offsetLeft);
+                const preview = document.querySelector('.next-line p');
+                const previewTop = preview.getBoundingClientRect().top;
+                simulatedNow += 130;
+                await frames(2);
+                const glyphs = slots.map(el => el.firstChild);
+                const targetAngle = el => {
+                    const opacity = Number(el.style.getPropertyValue('--word-opacity'));
+                    return parseFloat(el.style.getPropertyValue('--word-angle')) / (1 - opacity ** 2);
+                };
+                const initialAngles = glyphs.slice(0, 2).map(targetAngle);
+                const mid = {
+                    opacity: glyphs.map(el=>Number(getComputedStyle(el).opacity)),
+                    heights: glyphs.map(el=>el.style.getPropertyValue('--word-y')),
+                    angles: glyphs.map(el=>el.style.getPropertyValue('--word-angle')),
+                    slotPositionsUnchanged: slots.every((el,i)=>el.offsetLeft === slotX[i]),
+                    previewStayed: preview.getBoundingClientRect().top === previewTop,
+                };
+                simulatedNow += 110;
+                await frames(2);
+                const current = document.querySelector('.current-line__text:not(.lyric-tail)');
+                const animation = current.getAnimations()[0];
+                const tailGlyphs = [...document.querySelectorAll('.lyric-tail .lyric-word')];
+                const handoff = {
+                    text: current.getAttribute('aria-label'),
+                    promoted: Boolean(animation && new DOMMatrix(animation.effect.getKeyframes()[0].transform).m42 > 0),
+                    tailVisible: tailGlyphs.some(el=>Number(getComputedStyle(el).opacity)>0),
+                    tailKeepsAngles: initialAngles.every((angle, i) =>
+                        tailGlyphs[i] && Math.abs(angle - targetAngle(tailGlyphs[i])) < 1e-9),
+                    next: document.querySelector('.next-line:not(.next-preview-leave-active) p').textContent,
+                };
+                await progress(10.5);
+                const seekRestored = [...document.querySelectorAll('.current-line .lyric-word')].every(el=>getComputedStyle(el).opacity==='1');
+                await progress(11.13);
+                const seekSkipped = [...document.querySelectorAll('.current-line .lyric-word')].every(el=>getComputedStyle(el).opacity==='0');
+                return {mid, handoff, seekRestored, seekSkipped, noTail:!document.querySelector('.lyric-tail')};
+            } finally {
+                performance.now = now;
+                await send({type:'play-state',playing:false});
+            }
+        `);
+        assert.ok(motion.mid.opacity.every((opacity, i) => i < 2 ? opacity > 0 && opacity < 1 : opacity === 1));
+        assert.notEqual(motion.mid.heights[0], motion.mid.heights[1]);
+        assert.notEqual(motion.mid.angles[0], motion.mid.angles[1]);
+        assert.ok(motion.mid.slotPositionsUnchanged && motion.mid.previewStayed);
+        assert.deepEqual(motion.handoff, { text: '下来', promoted: true, tailVisible: true, tailKeepsAngles: true, next: '然后' });
+        assert.ok(motion.seekRestored && motion.seekSkipped && motion.noTail);
+        await run('await song(); await progress(14.5); await frames(5);');
+
         await run(`document.querySelector('button[aria-label="打开桌面歌词设置"]').click(); await frames(2);`);
         await run(`document.querySelector('input[value="trans"]').click(); await frames(5);`);
         assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), 'Next');
@@ -171,6 +234,64 @@ app.whenReady().then(async () => {
         await run('song(false); await progress(10.5); await frames(30);');
         assert.equal(await run('readWords().length'), 0, 'ordinary LRC fallback still renders');
         assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), '你好');
+        console.log('Desktop word check: follow cover colors');
+        const colors = await run(`
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 48;
+            const ctx = canvas.getContext('2d');
+            const cover = (main, other) => {
+                ctx.fillStyle = main;
+                ctx.fillRect(0, 0, 48, 48);
+                if (other) {
+                    ctx.fillStyle = other;
+                    ctx.fillRect(32, 0, 16, 48);
+                }
+                return canvas.toDataURL();
+            };
+            const useCover = async coverUrl => {
+                await send({type:'song-change',song:{name:'封面配色测试',coverUrl},lyrics:[{time:0,lyric:'封面'}]});
+                await frames(24);
+            };
+            const theme = () => {
+                const root = document.querySelector('.endfield-lyric');
+                const text = root.querySelector('.current-line__text');
+                return {
+                    highlight: root.style.getPropertyValue('--lyric-color'),
+                    background: root.style.getPropertyValue('--lyric-surface'),
+                    outline: getComputedStyle(text).textShadow,
+                };
+            };
+            await useCover(cover('#e8ded0', '#22262b'));
+            if (!document.querySelector('.control-dock')) document.querySelector('button[aria-label="打开桌面歌词设置"]').click();
+            await frames(4);
+            const toggle = document.querySelector('button[aria-label="跟随封面配色"]');
+            toggle.click();
+            await frames(24);
+            const dual = theme();
+            const enabled = toggle.getAttribute('aria-pressed');
+            const root = document.querySelector('.endfield-lyric');
+            root.classList.remove('is-transparent');
+            const panelBackground = getComputedStyle(document.querySelector('.current-line')).backgroundColor;
+            root.classList.add('is-transparent');
+            await useCover(cover('#29334c'));
+            const single = theme();
+            await useCover('');
+            const missing = theme();
+            document.querySelector('.color-picker-row button').click();
+            await frames(1);
+            const manual = toggle.getAttribute('aria-pressed');
+            return {dual, enabled, panelBackground, single, missing, manual};
+        `);
+        assert.equal(colors.enabled, 'true');
+        assert.equal(colors.dual.highlight, '#e8ded0');
+        assert.equal(colors.dual.background, '#22262b');
+        assert.match(colors.dual.outline, /rgb\(34, 38, 43\)/);
+        assert.equal(colors.panelBackground, 'rgb(34, 38, 43)');
+        assert.equal(colors.single.highlight, '#29334c');
+        assert.equal(colors.single.background, '#f8f8f4');
+        assert.equal(colors.missing.highlight, '#fffa00');
+        assert.equal(colors.missing.background, '');
+        assert.equal(colors.manual, 'false');
         console.log('Desktop word check: compact settings source height');
         for (const height of [220, 280, 330]) {
             win.setContentSize(760, height);

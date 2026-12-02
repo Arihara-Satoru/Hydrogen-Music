@@ -124,6 +124,7 @@
             </header>
 
             <main
+                ref="lyricStage"
                 class="lyric-stage"
                 data-tour="desktop-lyrics"
                 :class="{ 'native-drag': nativeDragEnabled && (compactMode || transparentMode) }"
@@ -132,11 +133,29 @@
             >
                 <div class="stage-guides" aria-hidden="true"></div>
 
+                <p
+                    v-if="floatingTail"
+                    class="current-line__text current-line__text--timed lyric-tail"
+                    :style="floatingTail.position"
+                    aria-hidden="true"
+                >
+                    <span
+                        v-for="(glyph, index) in floatingTail.glyphs"
+                        :key="index"
+                        class="lyric-slot"
+                    ><span
+                        class="lyric-word"
+                        :data-text="glyph.text"
+                        :style="glyphStyle(glyph, floatingTail.handoffTime)"
+                    >{{ glyph.text }}</span></span>
+                </p>
+
                 <div class="lyric-stack">
-                    <Transition name="line-wipe" mode="out-in" :duration="hasWordTimings ? 0 : undefined">
+                    <Transition name="line-wipe" :mode="hasWordTimings ? undefined : 'out-in'" :css="!hasWordTimings">
                         <article
                             :key="lineKey"
                             class="current-line"
+                            :class="{ 'current-line--timed': currentLyricWords.length }"
                             aria-live="polite"
                             aria-atomic="true"
                         >
@@ -152,13 +171,15 @@
                             >
                                 <template v-if="currentLyricWords.length">
                                     <span
-                                        v-for="(word, index) in currentLyricWords"
+                                        v-for="(glyph, index) in currentLyricGlyphs"
                                         :key="index"
-                                        class="lyric-word"
-                                        :data-text="word.text"
-                                        :style="{ '--word-progress': `${calculateLyricWordProgress(word, lyricTime)}%` }"
+                                        class="lyric-slot"
                                         aria-hidden="true"
-                                    >{{ word.text }}</span>
+                                    ><span
+                                        class="lyric-word"
+                                        :data-text="glyph.text"
+                                        :style="glyphStyle(glyph)"
+                                    >{{ glyph.text }}</span></span>
                                 </template>
                                 <template v-else>{{ currentLyricText }}</template>
                             </p>
@@ -175,10 +196,10 @@
                         </article>
                     </Transition>
 
-                    <Transition name="next-shift" mode="out-in">
-                        <section v-if="nextLyricText" :key="`next-${lineKey}`" class="next-line">
+                    <Transition :name="hasWordTimings ? 'next-preview' : 'next-shift'" :mode="hasWordTimings ? undefined : 'out-in'">
+                        <section v-if="nextLyricText || hasWordTimings" :key="`next-${lineKey}`" class="next-line" :aria-hidden="!nextLyricText || undefined">
                             <span class="next-line__label">NEXT / 下一句</span>
-                            <p>{{ nextLyricText }}</p>
+                            <p>{{ nextLyricText || '\u00a0' }}</p>
                         </section>
                     </Transition>
                 </div>
@@ -358,17 +379,18 @@
                             字体与颜色
                             <span>TYPE & COLOR</span>
                         </legend>
-                        <div class="color-picker-row" role="radiogroup" aria-label="歌词高亮颜色">
+                        <div class="color-picker-row" role="group" aria-label="歌词配色">
                             <button
                                 v-for="preset in LYRIC_COLOR_PRESETS"
                                 :key="preset.value"
                                 type="button"
                                 class="color-swatch"
-                                :class="{ 'is-active': lyricColor.toLowerCase() === preset.value.toLowerCase() }"
+                                :class="{ 'is-active': !followCoverColor && lyricColor.toLowerCase() === preset.value.toLowerCase() }"
+                                :aria-pressed="!followCoverColor && lyricColor.toLowerCase() === preset.value.toLowerCase()"
                                 :style="{ '--swatch-color': preset.value }"
                                 :title="preset.label"
                                 :aria-label="preset.label"
-                                @click="lyricColor = preset.value"
+                                @click="setManualLyricColor(preset.value)"
                             >
                                 <span class="color-swatch__dot"></span>
                             </button>
@@ -380,14 +402,24 @@
                                 aria-label="自定义颜色"
                             >
                                 <input
-                                    v-model="lyricColor"
+                                    :value="lyricColor"
                                     type="color"
                                     class="custom-color-input"
                                     aria-label="选择自定义颜色"
+                                    @input="setManualLyricColor($event.target.value)"
                                 />
                                 <span v-if="!isCustomColorActive" class="color-swatch__plus" aria-hidden="true">+</span>
                                 <span v-else class="color-swatch__dot"></span>
                             </label>
+                            <button
+                                type="button"
+                                class="color-swatch cover-color-swatch"
+                                :class="{ 'is-active': followCoverColor }"
+                                :aria-pressed="followCoverColor"
+                                aria-label="跟随封面配色"
+                                title="跟随封面配色"
+                                @click="followCoverColor = !followCoverColor"
+                            >封面</button>
                         </div>
                         <div class="font-stepper">
                             <button type="button" aria-label="减小歌词字体" @click="adjustFontSize(-2)">−</button>
@@ -429,10 +461,12 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getSongDisplayName } from '../utils/songName';
 import {
-    calculateLyricLineProgress, calculateLyricWordProgress, clampPercentage,
+    buildDesktopLyricGlyphs, calculateDesktopLyricFloat, calculateLyricLineProgress,
+    calculateLyricWordProgress, clampPercentage, DESKTOP_LYRIC_FLOAT_SECONDS,
     interpolateLyricTime, normalizeLyricWords, resolveDesktopLyricLine,
 } from '../utils/desktopLyricTiming.mjs';
 import { findLyricIndexAtTime } from '../utils/lyricCore';
+import { extractDesktopLyricPalette } from '../utils/desktopLyricPalette.mjs';
 import OnboardingTour from './OnboardingTour.vue';
 
 const LYRIC_TYPE_OPTIONS = Object.freeze([
@@ -482,6 +516,7 @@ const loadDesktopLyricConfig = () => {
             locked: value.locked === true,
             lyricFontSize: Number.isFinite(fontSize) ? Math.max(18, Math.min(52, fontSize)) : 28,
             lyricColor: color,
+            followCoverColor: value.followCoverColor === true,
             selectedLyricType: lyricType,
             compactMode: value.compactMode === true,
             transparentMode: value.transparentMode === true,
@@ -506,6 +541,8 @@ const locked = ref(savedConfig.locked ?? false);
 const seekPreviewTime = ref(null);
 const lyricFontSize = ref(savedConfig.lyricFontSize ?? 28);
 const lyricColor = ref(savedConfig.lyricColor || DEFAULT_LYRIC_COLOR);
+const followCoverColor = ref(savedConfig.followCoverColor === true);
+const coverPalette = ref(null);
 const selectedLyricType = ref(savedConfig.selectedLyricType ?? 'auto');
 const compactMode = ref(savedConfig.compactMode ?? false);
 const transparentMode = ref(savedConfig.transparentMode ?? false);
@@ -518,8 +555,13 @@ const controlDockRef = ref(null);
 const controlDockBodyRef = ref(null);
 
 const isCustomColorActive = computed(() =>
-    !LYRIC_COLOR_PRESETS.some(preset => preset.value.toLowerCase() === lyricColor.value.toLowerCase())
+    !followCoverColor.value && !LYRIC_COLOR_PRESETS.some(preset => preset.value.toLowerCase() === lyricColor.value.toLowerCase())
 );
+
+const setManualLyricColor = color => {
+    lyricColor.value = color;
+    followCoverColor.value = false;
+};
 
 const handleDockWheel = event => {
     const el = controlDockBodyRef.value;
@@ -569,6 +611,19 @@ let onboardingOriginalBounds = null;
 let onboardingResizeTask = Promise.resolve();
 let lyricClockFrame = null;
 let lyricClockSnapshot = null;
+const lyricStage = ref(null);
+const motionStart = ref(-Infinity);
+const lyricRevision = ref(0);
+const floatingTail = ref(null);
+const reducedLyricMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let promotion = null;
+
+const resetLyricMotion = time => {
+    motionStart.value = time;
+    floatingTail.value = null;
+    promotion?.cancel();
+    promotion = null;
+};
 
 const hasWordTimings = computed(() => lyricsArray.value.some(row => row.words?.length));
 
@@ -587,7 +642,7 @@ const updateLyricClock = () => {
 
 watch([playing, hasWordTimings], () => {
     stopLyricClock();
-    updateLyricClock();
+    if (playing.value && hasWordTimings.value) lyricClockFrame = window.requestAnimationFrame(updateLyricClock);
 });
 
 const persistDesktopLyricConfig = bounds => {
@@ -600,6 +655,7 @@ const persistDesktopLyricConfig = bounds => {
                 locked: locked.value,
                 lyricFontSize: lyricFontSize.value,
                 lyricColor: lyricColor.value,
+                followCoverColor: followCoverColor.value,
                 selectedLyricType: selectedLyricType.value,
                 compactMode: compactMode.value,
                 transparentMode: transparentMode.value,
@@ -610,7 +666,7 @@ const persistDesktopLyricConfig = bounds => {
 };
 
 watch(
-    [locked, lyricFontSize, selectedLyricType, compactMode, transparentMode, lyricColor],
+    [locked, lyricFontSize, selectedLyricType, compactMode, transparentMode, lyricColor, followCoverColor],
     () => persistDesktopLyricConfig(),
     { flush: 'sync' },
 );
@@ -651,6 +707,32 @@ const currentLyricWords = computed(() => {
     if (!currentSong.value) return [];
     return resolveDesktopLyricLine(lyricsArray.value[displayedLyricIndex.value], selectedLyricType.value).words;
 });
+
+const glyphsByRow = new WeakMap();
+const getRowGlyphs = (row, words) => {
+    if (!row || !words.length) return [];
+    // The outgoing tail must continue the same randomly chosen trajectories.
+    if (!glyphsByRow.has(row)) glyphsByRow.set(row, buildDesktopLyricGlyphs(words));
+    return glyphsByRow.get(row);
+};
+const currentLyricGlyphs = computed(() =>
+    getRowGlyphs(lyricsArray.value[displayedLyricIndex.value], currentLyricWords.value),
+);
+
+const glyphStyle = (glyph, handoffTime) => {
+    const progress = calculateLyricWordProgress(glyph.word, lyricTime.value);
+    const fill = clampPercentage(progress * glyph.parts - glyph.part * 100);
+    const tailVisible = handoffTime === undefined || glyph.end <= handoffTime;
+    const float = tailVisible ? calculateDesktopLyricFloat(glyph, lyricTime.value, motionStart.value) : 1;
+    const travel = 1 - (1 - float) ** 2;
+    return {
+        '--word-progress': `${fill}%`,
+        '--word-opacity': 1 - float,
+        '--word-x': `${glyph.x * travel}px`,
+        '--word-y': `${glyph.y * travel}px`,
+        '--word-angle': `${glyph.angle * travel}deg`,
+    };
+};
 
 const currentLyricText = computed(() => {
     if (!currentSong.value) return '等待播放';
@@ -722,8 +804,73 @@ const formattedCurrentTime = computed(() => formatClock(displayedCurrentTime.val
 const formattedDuration = computed(() => formatClock(duration.value));
 const timelineValueText = computed(() => `${formattedCurrentTime.value} / ${formattedDuration.value}`);
 const lineKey = computed(
-    () => `${currentSong.value?.name || 'idle'}-${displayedLyricIndex.value}-${selectedLyricType.value}`,
+    () => `${lyricRevision.value}-${displayedLyricIndex.value}-${selectedLyricType.value}`,
 );
+
+watch(selectedLyricType, () => resetLyricMotion(lyricTime.value));
+watch(lyricTime, time => {
+    if (floatingTail.value && time >= floatingTail.value.handoffTime + DESKTOP_LYRIC_FLOAT_SECONDS) {
+        floatingTail.value = null;
+    }
+});
+
+watch(() => followCoverColor.value ? coverUrl.value : '', async (source, _, onCleanup) => {
+    coverPalette.value = null;
+    if (!source) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    try {
+        const palette = await extractDesktopLyricPalette(source, controller.signal);
+        if (!controller.signal.aborted) coverPalette.value = palette;
+    } catch (_) {
+        // Broken or unreadable art leaves the user's manual palette available.
+    }
+});
+
+watch([displayedLyricIndex, lyricsArray, selectedLyricType], async ([index, rows, type], [previousIndex, previousRows, previousType]) => {
+    const stage = lyricStage.value;
+    const row = rows[index];
+    if (!stage || !hasWordTimings.value || !playing.value || reducedLyricMotion.matches ||
+        rows !== previousRows || type !== previousType || previousIndex < 0 || index !== previousIndex + 1 || !row ||
+        lyricClockSnapshot?.advancing === false || row.time <= motionStart.value) return;
+
+    const previous = resolveDesktopLyricLine(rows[previousIndex], type);
+    const upcoming = stage.querySelector('.next-line:not(.next-preview-leave-active) p');
+    const outgoing = stage.querySelector('.current-line .current-line__text');
+    if (!upcoming || !outgoing || (!previous.words.length && !currentLyricWords.value.length)) return;
+    const previewRect = upcoming.getBoundingClientRect();
+    const previewFontSize = parseFloat(getComputedStyle(upcoming).fontSize);
+    const outgoingRect = outgoing.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const handoffTime = lyricTime.value;
+    const glyphs = getRowGlyphs(rows[previousIndex], previous.words);
+    // Keep the departing glyphs in their original wrapping and outside the new row's layout.
+    if (glyphs.some(glyph => glyph.end <= handoffTime && calculateDesktopLyricFloat(glyph, handoffTime, motionStart.value) < 1)) {
+        floatingTail.value = {
+            glyphs, handoffTime,
+            position: {
+                left: `${outgoingRect.left - stageRect.left}px`,
+                top: `${outgoingRect.top - stageRect.top}px`,
+                width: `${outgoingRect.width}px`,
+                height: `${outgoingRect.height}px`,
+            },
+        };
+    }
+
+    if (!currentLyricWords.value.length) return;
+    const key = lineKey.value;
+    await nextTick();
+    if (key !== lineKey.value || rows[index].time <= motionStart.value) return;
+    const incoming = stage.querySelector('.current-line .current-line__text');
+    if (!incoming) return;
+    const rect = incoming.getBoundingClientRect();
+    const scale = previewFontSize / parseFloat(getComputedStyle(incoming).fontSize);
+    promotion?.cancel();
+    promotion = incoming.animate([
+        { transform: `translate(${previewRect.left - rect.left}px, ${previewRect.top - rect.top}px) scale(${scale})`, transformOrigin: 'top left' },
+        { transform: 'none', transformOrigin: 'top left' },
+    ], { duration: 190, easing: 'cubic-bezier(.22, .8, .2, 1)' });
+});
 
 const rootClasses = computed(() => ({
     'is-playing': playing.value,
@@ -733,7 +880,6 @@ const rootClasses = computed(() => ({
     'is-resizing': isResizing.value,
     'is-seeking': seekPreviewTime.value !== null,
     'has-cover': Boolean(coverUrl.value),
-    'has-word-timings': hasWordTimings.value,
     'is-empty': !currentSong.value || lyricsArray.value.length === 0,
     'is-compact': compactMode.value,
     'is-transparent': transparentMode.value,
@@ -744,7 +890,10 @@ const rootStyle = computed(() => ({
     '--line-progress': `${lineProgress.value}%`,
     '--track-progress': `${displayedTrackProgress.value}%`,
     '--lyric-size': `${lyricFontSize.value}px`,
-    '--lyric-color': lyricColor.value,
+    '--lyric-color': coverPalette.value?.highlight ?? lyricColor.value,
+    '--lyric-surface': coverPalette.value?.background,
+    '--lyric-idle': coverPalette.value?.text,
+    '--lyric-filled': coverPalette.value?.highlight,
 }));
 
 const nativeDragEnabled = computed(() => isMac && !locked.value);
@@ -762,6 +911,8 @@ const handleLyricUpdate = (_event, data) => {
     if (!data || typeof data !== 'object') return;
 
     if (data.type === 'song-change') {
+        lyricRevision.value += 1;
+        resetLyricMotion(0);
         currentSong.value =
             data.song && typeof data.song === 'object'
                 ? {
@@ -795,11 +946,16 @@ const handleLyricUpdate = (_event, data) => {
     if (data.type === 'lyric-progress') {
         const nextIndex = Number(data.currentIndex);
         currentLyricIndex.value = Number.isInteger(nextIndex) ? nextIndex : -1;
-        currentTime.value = Math.max(0, Number(data.currentTime) || 0);
+        const nextTime = Math.max(0, Number(data.currentTime) || 0);
+        const receivedAt = performance.now();
+        const expectedTime = lyricTime.value;
+        // IPC sampling jitter is small; a discontinuity should not replay the words skipped by a seek.
+        if (!lyricClockSnapshot || Math.abs(nextTime - expectedTime) > 0.15) resetLyricMotion(nextTime);
+        currentTime.value = nextTime;
         duration.value = Math.max(0, Number(data.duration) || 0);
         lyricClockSnapshot = {
             currentTime: currentTime.value,
-            receivedAt: performance.now(),
+            receivedAt,
             playbackRate: Number(data.playbackRate) || 1,
             advancing: data.advancing !== false,
         };
@@ -1006,6 +1162,7 @@ const commitTimelineSeek = event => {
     }
 
     const targetTime = clampTimelineTime(seekPreviewTime.value ?? event.currentTarget.value);
+    resetLyricMotion(targetTime);
     currentTime.value = targetTime;
     trackProgress.value = clampPercentage((targetTime / duration.value) * 100);
     seekPreviewTime.value = null;
@@ -1288,6 +1445,7 @@ onMounted(() => {
 
 onUnmounted(() => {
     stopLyricClock();
+    promotion?.cancel();
     persistCurrentBrowserBounds();
     setMouseEventsIgnored(false);
     finishDrag();
@@ -1871,7 +2029,7 @@ button:focus-visible {
     padding: 14px 20px 16px 23px;
     overflow: hidden;
     color: var(--ef-on-dock);
-    background: var(--ef-dock);
+    background: var(--lyric-surface, var(--ef-dock));
     clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
 }
 
@@ -1887,7 +2045,7 @@ button:focus-visible {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    color: rgb(244 244 238 / 62%);
+    color: var(--lyric-idle, rgb(244 244 238 / 62%));
     font: 8px/1 'Bender-Bold', Consolas, monospace;
     font-variant-numeric: tabular-nums;
     letter-spacing: .14em;
@@ -1898,7 +2056,7 @@ button:focus-visible {
     z-index: 1;
     margin: 0;
     overflow: hidden;
-    color: rgb(244 244 238 / 36%);
+    color: var(--lyric-idle, rgb(244 244 238 / 36%));
     font: var(--lyric-size)/1.28 'SourceHanSansCN-Heavy', 'Microsoft YaHei', sans-serif;
     letter-spacing: -.025em;
     overflow-wrap: anywhere;
@@ -1911,7 +2069,7 @@ button:focus-visible {
     content: attr(data-text);
     position: absolute;
     inset: 0;
-    color: var(--ef-on-dock);
+    color: var(--lyric-filled, var(--ef-on-dock));
     clip-path: inset(0 calc(100% - var(--line-progress)) 0 0);
     transition: clip-path 280ms linear;
     pointer-events: none;
@@ -1921,10 +2079,45 @@ button:focus-visible {
     content: none;
 }
 
+.current-line--timed {
+    overflow: visible;
+    clip-path: none;
+    background: linear-gradient(225deg, transparent 12.7px, var(--lyric-surface, var(--ef-dock)) 0);
+}
+
+.current-line__text.current-line__text--timed {
+    overflow: visible;
+    clip-path: inset(-28px -10px -2px);
+}
+
+.lyric-slot {
+    display: inline-block;
+    white-space: pre;
+}
+
 .lyric-word {
     position: relative;
     display: inline-block;
-    white-space: pre;
+}
+
+.lyric-tail {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    color: var(--lyric-idle, var(--ef-on-dock));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .lyric-word {
+        opacity: var(--word-opacity);
+        transform: translate(var(--word-x), var(--word-y)) rotate(var(--word-angle));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lyric-tail {
+        display: none;
+    }
 }
 
 .lyric-word::after {
@@ -2759,16 +2952,31 @@ button:focus-visible {
     transform: translateX(12px);
 }
 
-.has-word-timings .line-wipe-enter-active,
-.has-word-timings .line-wipe-leave-active {
-    transition: none;
+.next-preview-enter-active {
+    transition: opacity 180ms ease 70ms;
 }
 
-.has-word-timings .line-wipe-enter-from,
-.has-word-timings .line-wipe-leave-to {
-    opacity: 1;
-    clip-path: none;
-    transform: none;
+.cover-color-swatch {
+    flex: 0 0 auto;
+    padding-inline: 4px;
+    background: var(--lyric-surface, var(--ef-surface));
+    color: var(--lyric-filled, var(--ef-ink));
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.cover-color-swatch:focus-visible {
+    outline: 2px solid var(--ef-ink) !important;
+    outline-offset: 2px;
+}
+
+.next-preview-leave-active {
+    display: none !important;
+}
+
+.next-preview-enter-from,
+.next-line[aria-hidden='true'] {
+    opacity: 0;
 }
 
 .next-shift-enter-from,
@@ -3387,18 +3595,18 @@ button:focus-visible {
     width: fit-content;
     max-width: 100%;
     overflow: visible;
-    color: #ffffff;
+    color: var(--lyric-idle, #ffffff);
     letter-spacing: 0.02em;
-    /* 8-direction crisp contour outline - clean strokes, zero ugly muddy box */
+    --lyric-outline: var(--lyric-surface, rgb(0 0 0 / 96%));
     text-shadow:
-        -1.2px -1.2px 0 rgba(0, 0, 0, 0.96),
-         0     -1.2px 0 rgba(0, 0, 0, 0.96),
-         1.2px -1.2px 0 rgba(0, 0, 0, 0.96),
-        -1.2px  0     0 rgba(0, 0, 0, 0.96),
-         1.2px  0     0 rgba(0, 0, 0, 0.96),
-        -1.2px  1.2px 0 rgba(0, 0, 0, 0.96),
-         0      1.2px 0 rgba(0, 0, 0, 0.96),
-         1.2px  1.2px 0 rgba(0, 0, 0, 0.96),
+        -1.2px -1.2px 0 var(--lyric-outline),
+         0     -1.2px 0 var(--lyric-outline),
+         1.2px -1.2px 0 var(--lyric-outline),
+        -1.2px  0     0 var(--lyric-outline),
+         1.2px  0     0 var(--lyric-outline),
+        -1.2px  1.2px 0 var(--lyric-outline),
+         0      1.2px 0 var(--lyric-outline),
+         1.2px  1.2px 0 var(--lyric-outline),
          0      2px   4px rgba(0, 0, 0, 0.72);
 }
 
@@ -3455,6 +3663,10 @@ button:focus-visible {
 
     .field-shell::after {
         display: none;
+    }
+
+    .next-preview-enter-active {
+        transition-delay: 0ms;
     }
 }
 
