@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { getTogetherPersonalSnapshot } from '../utils/togetherBridge';
+import { FURIGANA_SIZE } from '../utils/lyricFurigana';
 
 function normalizePersistedVolume(value) {
     const volume = Number(value)
@@ -92,6 +93,7 @@ export const usePlayerStore = defineStore('playerStore', {
             lyricSize: null,
             tlyricSize: null,
             rlyricSize: null,
+            furiganaSize: FURIGANA_SIZE.default,
             lyricType: ['original'],
             lyricInterludeTime: null, //歌词间奏等待时间
             searchAssistLimit: 8, //搜索下拉面板显示数量
@@ -109,6 +111,7 @@ export const usePlayerStore = defineStore('playerStore', {
             videoIsPlaying: false,
             playerShow: true,
             lyricBlur: false,
+            lyricFurigana: false,
             showSongTranslation: true, // 歌曲名是否显示翻译（原名 (翻译)）
             audioVisualizer: false, // 是否显示顶部音频可视化
             isDesktopLyricOpen: false, // 桌面歌词是否打开
@@ -125,6 +128,6 @@ export const usePlayerStore = defineStore('playerStore', {
     },
     selectedPersist: {
         storage: persistedPlayerStorage,
-        pick: ['progress','volume','playbackRate','playMode','shuffleIndex','listInfo','songId','currentIndex','time','quality','lyricType','musicVideo','musicVideoMode','lyricBlur','showSongTranslation','audioVisualizer','desktopLyricEnabled','coverBlur','dynamicTheme','customThemeColor','chorusMode']
+        pick: ['progress','volume','playbackRate','playMode','shuffleIndex','listInfo','songId','currentIndex','time','quality','lyricType','musicVideo','musicVideoMode','lyricBlur','lyricFurigana','showSongTranslation','audioVisualizer','desktopLyricEnabled','coverBlur','dynamicTheme','customThemeColor','chorusMode']
     },
 })

@@ -8,6 +8,7 @@ import { getPreferredQuality } from "./quality";
 import { initializeCurrentAccountSession } from "./accountSession";
 import { installGlobalImageFallback } from "./imageUtils";
 import { applyCustomFontStyle } from "./setFont";
+import { normalizeFuriganaSize } from "./lyricFurigana";
 
 const playerStore = usePlayerStore();
 const {
@@ -15,6 +16,7 @@ const {
   lyricSize,
   tlyricSize,
   rlyricSize,
+  furiganaSize,
   lyricInterludeTime,
   searchAssistLimit,
   showSongTranslation,
@@ -34,6 +36,7 @@ export const initSettings = () => {
     lyricSize.value = settings.music.lyricSize;
     tlyricSize.value = settings.music.tlyricSize;
     rlyricSize.value = settings.music.rlyricSize;
+    furiganaSize.value = normalizeFuriganaSize(settings.music.furiganaSize);
     lyricInterludeTime.value = settings.music.lyricInterlude;
     searchAssistLimit.value = Number.isFinite(rawSearchAssistLimit)
       ? Math.max(1, rawSearchAssistLimit)

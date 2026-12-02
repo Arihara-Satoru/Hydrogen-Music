@@ -439,7 +439,7 @@ const LYRIC_TYPE_OPTIONS = Object.freeze([
     { value: 'auto', label: '自动选择', code: 'AUTO SELECT', glyph: 'A' },
     { value: 'original', label: '原文', code: 'ORIGINAL', glyph: '原' },
     { value: 'trans', label: '翻译', code: 'TRANSLATION', glyph: '译' },
-    { value: 'roma', label: '罗马音', code: 'ROMANIZATION', glyph: 'R' },
+    { value: 'roma', label: '音译', code: 'PHONETIC', glyph: '音' },
 ]);
 
 const WINDOW_LIMITS = Object.freeze({

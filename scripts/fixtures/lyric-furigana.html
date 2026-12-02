@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<div id="fixture-root"></div>
+<script type="module">
+  import '/src/utils/windowApiStub.js';
+  import '/src/assets/css/reset.css';
+  import '/src/assets/css/fonts.css';
+  import '/src/assets/css/style.css';
+  import '/src/assets/css/theme.css';
+  import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
+  import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+  import pinia from '/src/store/pinia.js';
+  import { usePlayerStore } from '/src/store/playerStore.js';
+  import Lyric from '/src/components/Lyric.vue';
+  import Player from '/src/components/Player.vue';
+  import { vDelayedTooltip } from '/src/utils/delayedTooltip.js';
+
+  async function mountFixture() {
+    const NativeWorker = window.Worker;
+    window.workerStarts = 0;
+    window.workerErrors = [];
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        window.workerStarts++;
+        this.addEventListener('error', event => window.workerErrors.push(event.message));
+        this.addEventListener('message', event => {
+          if (event.data.error) window.workerErrors.push(event.data.error);
+        });
+      }
+    };
+
+    const store = usePlayerStore(pinia);
+    const visible = ref(false);
+    const lyricSizes = { lyricSize: 24, tlyricSize: 16, rlyricSize: 14 };
+    const defaults = await window.windowApi.getSettings();
+    let savedSettings = { ...defaults, music: { ...defaults.music, ...lyricSizes }, shortcuts: [] };
+    window.windowApi.getSettings = async () => structuredClone(savedSettings);
+    window.windowApi.setSettings = json => { savedSettings = JSON.parse(json); };
+    const japanese = [
+      { lyric: 'その目に映っているわたし', time: 0, tlyric: '映在你眼中的我', rlyric: 'sono me ni utsutte iru watashi' },
+      { lyric: '甘いものが好きなんだって', time: 3 },
+      { lyric: '明日', time: 6 },
+    ];
+    store.$patch({ ...lyricSizes, lyricFurigana: false, widgetState: false, lyricShow: true,
+      lyricType: ['original', 'trans'], lyricsObjArr: japanese });
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/', component: { render: () => null } },
+      { path: '/settings', name: 'settings', component: () => import('/src/views/Settings.vue') },
+    ] });
+    await router.push('/');
+    createApp({ setup: () => () => [
+      h(Player, { style: { position: 'absolute', inset: '4vh auto 4vh 20px', width: 'min(230px, 30vw)' } }),
+      h(Lyric, { panelVisible: visible.value, style: { position: 'absolute', inset: '4vh 0 4vh min(300px, 40vw)' } }),
+      h(RouterView, null, { default: ({ Component }) => h(KeepAlive, null, () => Component) }),
+    ] }).use(pinia).use(router).directive('delayed-tooltip', vDelayedTooltip).mount('#fixture-root');
+
+    window.fixture = {
+      async showSettings(shown) {
+        await router.push(shown ? '/settings' : '/');
+        await nextTick();
+      },
+      getSavedFuriganaSize: () => savedSettings.music.furiganaSize,
+      async update({ enabled = true, shown = true, track = 'japanese' } = {}) {
+        let lyrics = japanese;
+        if (track === 'chinese') lyrics = [{ lyric: '明天见', time: 0, tlyric: 'また明日' }];
+        if (track === 'japanese-no-roma') lyrics = japanese.map(row => ({ ...row, rlyric: '' }));
+        store.$patch({ lyricFurigana: enabled, lyricsObjArr: lyrics.map(row => ({ ...row })) });
+        visible.value = shown;
+        await nextTick();
+      },
+    };
+  }
+  mountFixture().catch(error => { window.fixtureError = String(error); });
+</script>
+</html>

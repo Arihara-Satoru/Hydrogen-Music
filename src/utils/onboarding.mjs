@@ -38,7 +38,7 @@ export const ONBOARDING_STEPS = [
   step('player-tools', 'player', '[data-tour="player-tools"]', '侧边工具栏', '下面会逐项介绍当前歌曲可用的工具。不同歌曲类型显示的按钮可能不同。'),
   step('player-info', 'player', '.song-info-button', '歌曲信息', '查看歌曲、专辑、歌手以及文件和音质信息。'),
   step('player-video', 'player', '[data-tour="player-video"]', '音乐视频', '为当前歌曲添加或打开音乐视频。'),
-  step('player-roma', 'player', '[data-tour="player-roma"]', '罗马音歌词', '显示或隐藏歌词的罗马音。仅支持具有罗马音数据的歌曲。'),
+  step('player-roma', 'player', '[data-tour="player-roma"]', '音译歌词', '显示或隐藏歌词源提供的读音，例如日语罗马字、中文拼音。仅在歌曲有音译歌词时可用。'),
   step('player-translation', 'player', '[data-tour="player-translation"]', '翻译歌词', '显示或隐藏歌词翻译。'),
   step('player-original', 'player', '[data-tour="player-original"]', '原文歌词', '显示或隐藏歌曲原文歌词。'),
   step('player-download', 'player', '[data-tour="player-download"]', '下载歌曲', '将在线歌曲下载到设置的本地目录。'),

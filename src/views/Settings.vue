@@ -28,6 +28,7 @@ import { confirmAccountLogout } from "@/utils/accountSession";
 import { dailyVipClaimState, retryDailyVipClaim } from "@/utils/dailyVipClaim";
 import { extractVipInfo, getCurrentVipLevel } from "@/utils/vipStatus.mjs";
 import { applyCustomFontStyle } from "@/utils/setFont";
+import { FURIGANA_SIZE, normalizeFuriganaSize } from "@/utils/lyricFurigana";
 import { refreshListenGradeInfo } from "@/utils/listenTimeReporter";
 import {
   getFmRecentCacheKey,
@@ -201,6 +202,7 @@ const coverSizeOptions = ref(
 const lyricSize = ref(20);
 const tlyricSize = ref(13);
 const rlyricSize = ref(12);
+const furiganaSize = ref(FURIGANA_SIZE.default);
 const lyricInterlude = ref(13);
 const searchAssistLimit = ref(8);
 const autoPlayOnStartup = ref(false);
@@ -490,6 +492,7 @@ onActivated(() => {
     lyricSize.value = settings.music.lyricSize;
     tlyricSize.value = settings.music.tlyricSize;
     rlyricSize.value = settings.music.rlyricSize;
+    furiganaSize.value = normalizeFuriganaSize(settings.music.furiganaSize);
     lyricInterlude.value = settings.music.lyricInterlude;
     searchAssistLimit.value = normalizeSearchAssistLimit(
       settings.music.searchAssistLimit,
@@ -588,12 +591,14 @@ watch(
 );
 
 const setAppSettings = () => {
+  furiganaSize.value = normalizeFuriganaSize(furiganaSize.value);
   let settings = {
     music: {
       level: musicLevel.value,
       lyricSize: lyricSize.value,
       tlyricSize: tlyricSize.value,
       rlyricSize: rlyricSize.value,
+      furiganaSize: furiganaSize.value,
       lyricInterlude: lyricInterlude.value,
       searchAssistLimit: normalizeSearchAssistLimit(searchAssistLimit.value),
       showSongTranslation: playerStore.showSongTranslation,
@@ -1491,9 +1496,23 @@ const clearFmRecent = () => {
               </div>
             </div>
             <div class="option">
-              <div class="option-name">罗马歌词字体大小</div>
+              <div class="option-name">音译歌词字体大小</div>
               <div class="option-operation">
                 <input v-model="rlyricSize" name="rlyricSize" />
+              </div>
+            </div>
+            <div class="option">
+              <label class="option-name" for="furigana-size">假名注音字体大小 (px)</label>
+              <div class="option-operation">
+                <input
+                  id="furigana-size"
+                  v-model.number="furiganaSize"
+                  name="furiganaSize"
+                  type="number"
+                  :min="FURIGANA_SIZE.min"
+                  :max="FURIGANA_SIZE.max"
+                  step="1"
+                />
               </div>
             </div>
             <div class="option">
@@ -2519,6 +2538,10 @@ const clearFmRecent = () => {
             }
             input {
               padding: 5px 1px;
+            }
+            #furigana-size:focus-visible {
+              outline: 2px solid var(--text);
+              outline-offset: 2px;
             }
             .startup-preview-trigger {
               margin-right: 1px;

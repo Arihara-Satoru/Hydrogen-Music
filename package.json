@@ -111,6 +111,7 @@
     "@semantic-release/exec": "^7.1.0",
     "@semantic-release/github": "^12.0.8",
     "@semantic-release/release-notes-generator": "^14.1.1",
+    "@sglkc/kuromoji": "1.1.0",
     "@vitejs/plugin-vue": "^6.0.7",
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "electron": "^42.3.3",

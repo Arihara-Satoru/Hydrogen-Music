@@ -251,7 +251,7 @@ onUnmounted(() => {
         </div>
 
         <Transition name="panel-switch" mode="out-in">
-            <Lyric v-if="activeIndex >= 0" :key="activeCandidateKey" class="selector-lyric"></Lyric>
+            <Lyric v-if="activeIndex >= 0" :key="activeCandidateKey" class="selector-lyric" :allow-furigana="false"></Lyric>
             <div v-else class="selector-status" key="selector-status">
                 <div class="status-line"></div>
                 <span>{{ loadingSearch ? 'LOADING LYRICS' : errorText }}</span>

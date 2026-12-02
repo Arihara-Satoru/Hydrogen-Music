@@ -4,6 +4,7 @@ import { changeProgress, musicVideoCheck } from '../utils/player';
 import { usePlayerStore } from '../store/playerStore';
 import { storeToRefs } from 'pinia';
 import { syncLyricIndexForSeek } from '../composables/usePlayerRuntime';
+import { useLyricFurigana } from '../composables/useLyricFurigana';
 import { vDelayedTooltip } from '../utils/delayedTooltip';
 import loudnessBadge from '../assets/img/loudness-badge.png';
 import { formatAudioInfo } from '../utils/quality';
@@ -11,6 +12,7 @@ import { recordPlayerAnimationState } from '../utils/animationDiagnosticState';
 
 const props = defineProps({
     panelVisible: { type: Boolean, default: true },
+    allowFurigana: { type: Boolean, default: true },
 });
 
 const playerStore = usePlayerStore();
@@ -28,9 +30,11 @@ const {
     lyricSize,
     tlyricSize,
     rlyricSize,
+    furiganaSize,
     lyricType,
     lyricInterludeTime,
     lyricBlur,
+    lyricFurigana,
     videoIsPlaying,
 } = storeToRefs(playerStore);
 
@@ -400,7 +404,7 @@ const clearLycAnimation = flag => {
 const setMaxHeight = change => {
     if (!lyricsObjArr.value) return;
 
-    // 判断本首歌实际是否存在翻译/罗马音，避免没有对应内容时仍按照勾选项计算高度
+    // 判断本首歌实际是否存在翻译/音译，避免没有对应内容时仍按照勾选项计算高度
     const hasAnyTrans = Array.isArray(lyricsObjArr.value) && lyricsObjArr.value.some(item => !!(item.tlyric && item.tlyric.trim()))
     const hasAnyRoma = Array.isArray(lyricsObjArr.value) && lyricsObjArr.value.some(item => !!(item.rlyric && item.rlyric.trim()))
 
@@ -491,7 +495,7 @@ watch(
     }
 );
 
-// 根据显示配置（翻译/原文/罗马音、字号）动态调整高度与位置
+// 根据显示配置（翻译/原文/音译、字号）动态调整高度与位置
 const applyLyricLayout = async ({ waitForPaint = false, token } = {}) => {
     if (!lyricsObjArr.value || !lyricsObjArr.value.length) return;
     if (syncingLayout.value) return;
@@ -774,6 +778,16 @@ const lyricAreaVisible = computed(() => {
     return showLyricArea.value && !widgetState.value && props.panelVisible;
 });
 
+const furiganaEnabled = computed(() => props.allowFurigana && lyricFurigana.value);
+const furiganaLines = useLyricFurigana(lyricsObjArr, furiganaEnabled, lyricAreaVisible);
+const furiganaFontSize = computed(() => furiganaLines.value ? `${furiganaSize.value}px` : null);
+watch([furiganaLines, furiganaFontSize], () => {
+    invalidateLayoutCache();
+    if (lyricAreaVisible.value && lyricAreaReady.value && isLyricActive.value) {
+        void applyLyricLayout();
+    }
+}, { flush: 'post' });
+
 // 当区域从隐藏 -> 显示时，统一走准备流程；隐藏时立即取消旧的 reveal 任务
 watch(
     [lyricAreaVisible, lyricsObjArr],
@@ -969,11 +983,18 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
             >
                 <div class="lyric-entry-track" ref="lyricEntryTrack">
                 <div class="lyric-scroll-area" ref="lyricScrollArea"></div>
-                <div class="lyric-lines" ref="lyricLines" :style="{ transform: `translate3d(0, ${lineOffset}px, 0)` }">
+                <div class="lyric-lines" ref="lyricLines" :style="{ transform: `translate3d(0, ${lineOffset}px, 0)`, '--furigana-size': furiganaFontSize }">
                     <div class="lyric-line" v-for="(item, index) in lyricsObjArr" v-show="item.lyric" :key="index">
                         <div class="line" @click="changeProgressLyc(item.time, index)" :class="{ 'line-highlight': index == lycCurrentIndex, 'lyric-inactive': !isLyricActive || item.active }">
                             <span class="roma" :style="{ 'font-size': rlyricSize + 'px' }" v-if="item.rlyric && lyricType.indexOf('roma') != -1">{{ item.rlyric }}</span>
-                            <span class="original" :style="{ 'font-size': lyricSize + 'px' }" v-if="lyricType.indexOf('original') != -1">{{ item.lyric }}</span>
+                            <span class="original" :style="{ 'font-size': lyricSize + 'px' }" v-if="lyricType.indexOf('original') != -1">
+                                <template v-if="furiganaLines?.has(item.lyric)">
+                                    <template v-for="(part, partIndex) in furiganaLines.get(item.lyric)" :key="partIndex">
+                                        <ruby v-if="part.reading" lang="ja">{{ part.text }}<rt>{{ part.reading }}</rt></ruby><template v-else>{{ part.text }}</template>
+                                    </template>
+                                </template>
+                                <template v-else>{{ item.lyric }}</template>
+                            </span>
                             <span class="trans" :style="{ 'font-size': tlyricSize + 'px' }" v-if="item.tlyric && lyricType.indexOf('trans') != -1">{{ item.tlyric }}</span>
                             <div
                                 class="hilight"
@@ -1213,6 +1234,15 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     transition-property: transform, color, font-size;
                     transition-duration: 0.5s;
                     transition-timing-function: cubic-bezier(0.3, 0, 0.12, 1);
+                }
+                .original ruby {
+                    ruby-position: over;
+                    rt {
+                        font-size: var(--furigana-size, 0.48em);
+                        line-height: 1;
+                        font-weight: normal;
+                        user-select: none;
+                    }
                 }
                 .hilight {
                     width: 100%;

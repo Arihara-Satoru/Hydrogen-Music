@@ -19,6 +19,7 @@ import { vDelayedTooltip } from '../utils/delayedTooltip';
 import { formatAudioInfo } from '../utils/quality';
 import { resolveImageUrl, getDefaultCoverUrl } from '../utils/imageUtils';
 import { useListenTogetherStore } from '../store/listenTogetherStore';
+import { getFuriganaLines } from '../utils/lyricFurigana';
 
 // 定义 props 和 emit
 const props = defineProps({
@@ -88,6 +89,7 @@ const {
     widgetState,
     lyricShow,
     lyricType,
+    lyricFurigana,
     playlistWidgetShow,
     time,
     playerChangeSong,
@@ -592,6 +594,9 @@ const hasRomaLyric = computed(() => {
     return lyricsObjArr.value.some(item => item.rlyric && item.rlyric.trim() !== '');
 });
 
+const hasFuriganaLyric = computed(() => !isDjMode.value && hasOriginalLyric.value &&
+    getFuriganaLines(lyricsObjArr.value).length > 0);
+
 const download = () => {
     if (currentSong.value?.type != 'local') {
         let list = [];
@@ -986,13 +991,28 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                         p-id="16256"
                     ></path>
                 </svg>
-                <!-- 罗马音歌词图标 - 只有在当前歌曲有罗马音歌词时才显示 -->
+                <button
+                    v-if="hasFuriganaLyric"
+                    type="button"
+                    class="furigana-toggle"
+                    :aria-pressed="lyricFurigana"
+                    aria-label="日语歌词假名注音"
+                    v-delayed-tooltip="lyricFurigana ? '隐藏假名注音' : '显示假名注音'"
+                    @click="lyricFurigana = !lyricFurigana"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="1" y="1" width="22" height="22" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+                        <text x="12" y="17" text-anchor="middle" fill="currentColor" lang="ja">あ</text>
+                    </svg>
+                </button>
+                <!-- 音译歌词图标 - 只有当前歌曲提供音译歌词时才显示 -->
                 <svg
                     t="1673182533775"
                     data-tour="player-roma"
                     v-show="hasRomaLyric && lyricType.indexOf('roma') != -1 && lyricType.indexOf('noRoma') == -1"
                     @click="lyricType.splice(lyricType.indexOf('roma'), 1)"
-                    v-delayed-tooltip="'隐藏罗马音'"
+                    v-delayed-tooltip="'隐藏音译歌词'"
+                    aria-label="隐藏音译歌词"
                     class="icon lyric-toggle active"
                     viewBox="0 0 1024 1024"
                     version="1.1"
@@ -1012,7 +1032,8 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     data-tour="player-roma"
                     v-show="hasRomaLyric && lyricType.indexOf('roma') == -1 && lyricType.indexOf('noRoma') == -1"
                     @click="lyricType.push('roma')"
-                    v-delayed-tooltip="'显示罗马音'"
+                    v-delayed-tooltip="'显示音译歌词'"
+                    aria-label="显示音译歌词"
                     class="icon lyric-toggle inactive"
                     viewBox="0 0 1024 1024"
                     version="1.1"
@@ -2134,11 +2155,34 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
             bottom: 2vh;
             right: -50px;
             opacity: 0;
+            &:focus-within {
+                opacity: 1;
+            }
             svg {
                 margin-top: 0;
                 width: 2.5vh;
                 height: 2.5vh;
                 display: block;
+            }
+            .furigana-toggle {
+                padding: 0;
+                border: 0;
+                border-radius: 0;
+                background: transparent !important; // 覆盖暗色主题的通用按钮底色
+                color: var(--text, #000);
+                opacity: 0.55;
+                text {
+                    font: 700 15px SourceHanSansCN-Bold, sans-serif;
+                }
+                &[aria-pressed='true'],
+                &:hover,
+                &:focus-visible {
+                    opacity: 1;
+                }
+                &:focus-visible {
+                    outline: 2px solid currentColor !important;
+                    outline-offset: 3px;
+                }
             }
             .like-icon.liked path {
                 fill: #E5404F;

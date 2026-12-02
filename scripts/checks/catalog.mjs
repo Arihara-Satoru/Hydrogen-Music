@@ -94,6 +94,7 @@ export const checks = [
   check('home-skeleton', 'electron', '首页骨架屏真实渲染', { extension: 'cjs' }),
   check('loudness-audio', 'electron', 'AudioWorklet 生产资源及音频链路', { extension: 'cjs', needsBuild: true }),
   check('loudness-switching', 'electron', '真实 Howler 快速切歌', { extension: 'cjs' }),
+  check('lyric-furigana-browser', 'electron', '日语歌词注音排版与离线词典加载', { extension: 'cjs' }),
   check('player-cover-animation', 'electron', '播放器封面动画与中断恢复', { extension: 'cjs' }),
   check('player-cover-playback', 'electron', '真实播放器切歌、视频与歌词', { extension: 'cjs', timeoutMs: 180000 }),
   check('selector-browser', 'electron', '下拉框真实滚动与定位', { extension: 'cjs' }),

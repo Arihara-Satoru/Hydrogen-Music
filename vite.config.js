@@ -1,10 +1,29 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+
+function furiganaLicenses() {
+  return {
+    name: 'furigana-licenses',
+    generateBundle() {
+      for (const name of ['LICENSE-2.0.txt', 'NOTICE.md']) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `licenses/kuromoji/${name}`,
+          source: readFileSync(require.resolve(`@sglkc/kuromoji/${name}`)),
+        })
+      }
+    },
+  }
+}
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), furiganaLicenses()],
   base: './',
   build: {
     target: 'es2018', // 更新到ES2018以支持async generator functions
@@ -46,7 +65,9 @@ export default defineConfig({
       'vue-router',
       'pinia',
       'axios',
-      'howler'
+      'howler',
+      '@sglkc/kuromoji/src/loader/DictionaryLoader.js',
+      '@sglkc/kuromoji/src/Tokenizer.js'
     ],
     exclude: [
       // 排除 Electron 相关包避免预构建问题
