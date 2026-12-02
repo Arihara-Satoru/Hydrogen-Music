@@ -40,19 +40,21 @@ const cjkCharacter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Sc
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export function buildDesktopLyricGlyphs(words) {
+    let index = 0;
     return words.flatMap(word => {
         // Keep untimed letters inside a Latin word together for shaping and wrapping.
         const pieces = cjkCharacter.test(word.text)
             ? Array.from(graphemes.segment(word.text), part => part.segment)
             : [word.text];
         return pieces.map((text, part) => {
-            const direction = Math.random() < 0.5 ? -1 : 1;
+            const i = index++;
+            const direction = i % 2 ? 1 : -1;
             return {
                 text, word, part, parts: pieces.length,
                 end: word.startTime + word.duration,
-                x: direction * (2 + Math.random() * 6),
+                x: direction * (2 + (i * 5 % 7)),
                 y: -(10 + Math.random() * 12),
-                angle: direction * (1 + Math.random() * 7),
+                angle: direction * (4 + Math.random() * 8),
             };
         });
     });
