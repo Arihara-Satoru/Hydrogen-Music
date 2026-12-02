@@ -462,7 +462,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getSongDisplayName } from '../utils/songName';
 import {
     buildDesktopLyricGlyphs, calculateDesktopLyricFloat, calculateLyricLineProgress,
-    calculateLyricWordProgress, clampPercentage, DESKTOP_LYRIC_FLOAT_SECONDS,
+    calculateLyricWordProgress, clampPercentage,
     interpolateLyricTime, normalizeLyricWords, resolveDesktopLyricLine,
 } from '../utils/desktopLyricTiming.mjs';
 import { findLyricIndexAtTime } from '../utils/lyricCore';
@@ -809,7 +809,7 @@ const lineKey = computed(
 
 watch(selectedLyricType, () => resetLyricMotion(lyricTime.value));
 watch(lyricTime, time => {
-    if (floatingTail.value && time >= floatingTail.value.handoffTime + DESKTOP_LYRIC_FLOAT_SECONDS) {
+    if (floatingTail.value && time >= floatingTail.value.endTime) {
         floatingTail.value = null;
     }
 });
@@ -845,9 +845,13 @@ watch([displayedLyricIndex, lyricsArray, selectedLyricType], async ([index, rows
     const handoffTime = lyricTime.value;
     const glyphs = getRowGlyphs(rows[previousIndex], previous.words);
     // Keep the departing glyphs in their original wrapping and outside the new row's layout.
-    if (glyphs.some(glyph => glyph.end <= handoffTime && calculateDesktopLyricFloat(glyph, handoffTime, motionStart.value) < 1)) {
+    const endTime = glyphs.reduce((latest, glyph) => {
+        if (glyph.end > handoffTime || glyph.end <= motionStart.value) return latest;
+        return Math.max(latest, glyph.floatStart + glyph.floatDuration);
+    }, handoffTime);
+    if (endTime > handoffTime) {
         floatingTail.value = {
-            glyphs, handoffTime,
+            glyphs, handoffTime, endTime,
             position: {
                 left: `${outgoingRect.left - stageRect.left}px`,
                 top: `${outgoingRect.top - stageRect.top}px`,

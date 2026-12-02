@@ -40,8 +40,26 @@ const cjkCharacter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Sc
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export function buildDesktopLyricGlyphs(words) {
+    const ends = words.map(word => word.startTime + word.duration);
+    const floatStarts = [...ends];
+    const floatDurations = ends.map((end, i) => {
+        const previousGap = i > 0 ? Math.abs(end - ends[i - 1]) : Infinity;
+        const nextGap = i + 1 < words.length ? Math.abs(ends[i + 1] - end) : Infinity;
+        const cadence = words.length > 1 ? Math.min(previousGap, nextGap) : words[i].duration;
+        return Math.min(0.34, 0.13 + cadence * 0.27);
+    });
+    const canPair = word => word.duration <= 0.22 && word.text.trim().length > 0;
+    for (let i = 0; i + 1 < words.length; i += 1) {
+        const gapMs = Math.round((ends[i + 1] - ends[i]) * 1000);
+        if (gapMs < 0 || gapMs > 80 || !canPair(words[i]) || !canPair(words[i + 1])) continue;
+        // Let both words finish before they lift. Never chain more than two.
+        floatStarts[i] = floatStarts[i + 1] = Math.max(ends[i], ends[i + 1]);
+        floatDurations[i] = floatDurations[i + 1] = Math.min(floatDurations[i], floatDurations[i + 1]);
+        i += 1;
+    }
+
     let index = 0;
-    return words.flatMap(word => {
+    return words.flatMap((word, wordIndex) => {
         // Keep untimed letters inside a Latin word together for shaping and wrapping.
         const pieces = cjkCharacter.test(word.text)
             ? Array.from(graphemes.segment(word.text), part => part.segment)
@@ -51,7 +69,9 @@ export function buildDesktopLyricGlyphs(words) {
             const direction = i % 2 ? 1 : -1;
             return {
                 text, word, part, parts: pieces.length,
-                end: word.startTime + word.duration,
+                end: ends[wordIndex],
+                floatStart: floatStarts[wordIndex],
+                floatDuration: floatDurations[wordIndex],
                 x: direction * (2 + (i * 5 % 7)),
                 y: -(9 + Math.random() * 17),
                 angle: direction * (1 + Math.random() * 11),
@@ -60,12 +80,10 @@ export function buildDesktopLyricGlyphs(words) {
     });
 }
 
-export const DESKTOP_LYRIC_FLOAT_SECONDS = 0.3;
-
 export function calculateDesktopLyricFloat(glyph, time, motionStart) {
     if (time < glyph.end) return 0;
     if (glyph.end <= motionStart) return 1;
-    return Math.min(1, (time - glyph.end) / DESKTOP_LYRIC_FLOAT_SECONDS);
+    return Math.min(1, Math.max(0, (time - glyph.floatStart) / glyph.floatDuration));
 }
 
 export function interpolateLyricTime(snapshot, timestamp, playing, duration = 0) {
