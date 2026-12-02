@@ -1376,6 +1376,32 @@ const clearFmRecent = () => {
                 </div>
               </div>
             </div>
+            <div v-if="isWindows" class="option bluetooth-lyrics-option">
+              <div class="bluetooth-lyrics-copy">
+                <div class="option-name" id="bluetooth-lyrics-label">蓝牙歌词（实验）</div>
+                <div class="bluetooth-lyrics-help" id="bluetooth-lyrics-help">
+                  用蓝牙设备的歌名栏逐句显示歌词。设备需支持刷新歌名；Windows 媒体面板也会显示歌词。
+                </div>
+              </div>
+              <div class="option-operation">
+                <button
+                  class="toggle"
+                  type="button"
+                  role="switch"
+                  :aria-checked="playerStore.bluetoothLyricsEnabled === true"
+                  aria-labelledby="bluetooth-lyrics-label"
+                  aria-describedby="bluetooth-lyrics-help"
+                  @click="playerStore.bluetoothLyricsEnabled = !playerStore.bluetoothLyricsEnabled"
+                >
+                  <span class="toggle-off" :class="{ 'toggle-on-in': playerStore.bluetoothLyricsEnabled === true }">
+                    {{ playerStore.bluetoothLyricsEnabled === true ? "已开启" : "已关闭" }}
+                  </span>
+                  <Transition name="toggle">
+                    <span class="toggle-on" v-show="playerStore.bluetoothLyricsEnabled === true"></span>
+                  </Transition>
+                </button>
+              </div>
+            </div>
             <div class="option">
               <div class="option-name">显示歌曲翻译</div>
               <div class="option-operation">
@@ -2514,6 +2540,25 @@ const clearFmRecent = () => {
               font-family: SourceHanSansCN-Bold;
               font-size: 16px;
               color: black;
+              text-align: left;
+            }
+            &.bluetooth-lyrics-option {
+              gap: 16px;
+              .toggle {
+                color: inherit;
+                text-align: left;
+              }
+              .toggle-off {
+                display: block;
+              }
+            }
+            .bluetooth-lyrics-help {
+              margin-top: 4px;
+              max-width: 36ch;
+              color: var(--text);
+              opacity: 0.7;
+              font-size: 12px;
+              line-height: 1.5;
               text-align: left;
             }
             input,

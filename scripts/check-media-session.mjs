@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createContext, SourceTextModule, SyntheticModule } from 'node:vm'
-import { nextTick, watch } from 'vue'
+import { computed, nextTick, shallowRef, watch } from 'vue'
 import { createPinia, defineStore, storeToRefs } from 'pinia'
 
 const mainSource = await readFile('src/main.js', 'utf8')
 const mediaSource = await readFile('src/utils/mediaSession.js', 'utf8')
+const lyricCoreSource = await readFile('src/utils/lyricCore.js', 'utf8')
+const playerRuntimeSource = await readFile('src/composables/usePlayerRuntime.js', 'utf8')
 const mock = (context, exports = {}) => new SyntheticModule(Object.keys(exports), function () {
   for (const [key, value] of Object.entries(exports)) this.setExport(key, value)
 }, { context })
@@ -50,15 +52,17 @@ for (const platform of ['win32', 'darwin', 'linux', 'browser']) {
   }
 }
 
-async function createSession({ platform = 'Win32', bridge = true, unsupported = [], available = true } = {}) {
+async function createSession({ platform = 'Win32', desktop = true, bridge = true, unsupported = [], available = true } = {}) {
   const pinia = createPinia()
   const store = defineStore('media-session-check', { state: () => ({
     songList: [{ id: 1, name: '佩戴检测测试', ar: [{ name: 'Hydrogen' }], al: { name: '测试专辑' }, coverUrl: 'https://example.test/cover.jpg' }],
-    currentIndex: 0, playing: true, progress: 12, time: 180, playbackRate: 1,
+    songId: 1, currentIndex: 0, playing: true, progress: 12, time: 180, playbackRate: 1,
     localBase64Img: null, showSongTranslation: true,
+    currentMusic: null, bluetoothLyricsEnabled: false, lyric: null, lyricsObjArr: null, currentLyricIndex: -1,
   }) })(pinia)
   const handlers = new Map(), calls = [], positions = [], listeners = new Map(), warnings = [], watches = []
   const metadata = [], trackTimes = []
+  let lyricTick
   const session = {
     setActionHandler(action, handler) {
       if (unsupported.includes(action)) throw new TypeError(`Unsupported action: ${action}`)
@@ -69,7 +73,10 @@ async function createSession({ platform = 'Win32', bridge = true, unsupported = 
   const context = createContext({
     console: { warn: (...args) => warnings.push(args) },
     navigator: { platform, ...(available ? { mediaSession: session } : {}) },
+    setInterval: callback => { lyricTick = callback; return 1 },
+    clearInterval: () => { lyricTick = undefined },
     window: {
+      ...(desktop ? { process: { platform: { Win32: 'win32', MacIntel: 'darwin', 'Linux x86_64': 'linux' }[platform] } } : {}),
       MediaMetadata: class { constructor(value) { Object.assign(this, value) } },
       addEventListener: (name, handler) => listeners.set(name, handler),
       ...(bridge ? { playerApi: { sendMetaData: value => metadata.push(value), sendPlayerCurrentTrackTime: value => trackTimes.push(value) } } : {}),
@@ -77,7 +84,7 @@ async function createSession({ platform = 'Win32', bridge = true, unsupported = 
   })
   const modules = {
     '../store/pinia': mock(context, { default: pinia }),
-    vue: mock(context, { watch: (...args) => { const stop = watch(...args); watches.push(stop); return stop } }),
+    vue: mock(context, { computed, shallowRef, watch: (...args) => { const stop = watch(...args); watches.push(stop); return stop } }),
     pinia: mock(context, { storeToRefs }),
     '../store/playerStore': mock(context, { usePlayerStore: () => store }),
     './player': mock(context, {
@@ -89,13 +96,18 @@ async function createSession({ platform = 'Win32', bridge = true, unsupported = 
     }),
     './songName': mock(context, { getSongDisplayName: track => track.name }),
     './imageUtils': mock(context, { resolveImageUrl: url => url }),
+    './lyricCore': new SourceTextModule(lyricCoreSource, { context }),
+    '../composables/usePlayerRuntime': new SourceTextModule(playerRuntimeSource, { context }),
   }
+  modules['../utils/lyricCore'] = modules['./lyricCore']
   const module = new SourceTextModule(mediaSource, { context })
   await module.link(key => { assert.ok(modules[key], `Unexpected import: ${key}`); return modules[key] })
   await module.evaluate()
+  const runtime = modules['../composables/usePlayerRuntime'].namespace
   module.namespace.initMediaSession()
   return { store, session, handlers, calls, positions, listeners, warnings, metadata, trackTimes,
-    dispose() { watches.forEach(stop => stop()); store.$dispose() } }
+    runtime, syncLyrics: () => lyricTick?.(),
+    dispose() { runtime.destroyLyricRuntime(); watches.forEach(stop => stop()); store.$dispose() } }
 }
 
 for (const platform of ['Win32', 'MacIntel', 'Linux x86_64']) {
@@ -139,7 +151,7 @@ for (const platform of ['Win32', 'MacIntel', 'Linux x86_64']) {
   } finally { test.dispose() }
 }
 
-const browser = await createSession({ bridge: false })
+const browser = await createSession({ bridge: false, desktop: false })
 try {
   assert.equal(browser.positions.at(-1)?.position, 12, 'Missing Electron IPC must not prevent system position updates')
   browser.handlers.get('pause')()
@@ -157,4 +169,90 @@ try {
 const unavailable = await createSession({ available: false })
 assert.equal(unavailable.handlers.size, 0, 'Unsupported environments gracefully skip registration')
 unavailable.dispose()
-console.log('Media Session checks passed: Windows startup, headset actions, state/position sync, Linux bridge and browser fallbacks')
+
+for (const options of [
+  {}, { platform: 'MacIntel' }, { platform: 'Linux x86_64' }, { desktop: false },
+]) {
+  const test = await createSession(options)
+  try {
+    const { store, session, runtime, positions, metadata } = test
+    const originalTitle = '佩戴检测测试'
+    const firstLine = '第一句'
+    const secondLine = '第二句'
+    let seekTime = 0
+    store.currentMusic = { seek: () => seekTime }
+    runtime.initLyricRuntime()
+    store.lyric = { lrc: { lyric: `[00:02.00]${firstLine}\n[00:05.00]${secondLine}` } }
+    await nextTick()
+    const sampleAt = async (seconds) => {
+      seekTime = seconds
+      test.syncLyrics()
+      await nextTick()
+    }
+
+    const initialMetadata = session.metadata
+    await sampleAt(3)
+    assert.equal(session.metadata.title, originalTitle, 'Bluetooth lyrics are off by default')
+    store.bluetoothLyricsEnabled = true
+    await nextTick()
+    if (options.platform || options.desktop === false) {
+      assert.equal(session.metadata.title, originalTitle, 'Only the Windows desktop app publishes lyrics')
+      continue
+    }
+
+    assert.equal(session.metadata.title, firstLine, 'Enabling mid-song publishes the current lyric')
+    const positionCount = positions.length
+    const bridgeCount = metadata.length
+    await sampleAt(6)
+    assert.equal(session.metadata, initialMetadata, 'Lyric updates retain the same metadata and cover')
+    assert.equal(session.metadata.title, secondLine)
+    assert.equal(session.metadata.artist, 'Hydrogen')
+    assert.equal(session.metadata.album, '测试专辑')
+    assert.equal(positions.length, positionCount, 'Advancing lyrics must not reset media position')
+    assert.equal(metadata.length, bridgeCount, 'Lyric updates must not reach the Linux bridge')
+    assert.equal(store.songList[0].name, originalTitle)
+
+    runtime.syncLyricIndexForSeek(0)
+    await nextTick()
+    assert.equal(store.currentLyricIndex, 0, 'The player can highlight the first line ahead of time')
+    assert.equal(session.metadata.title, originalTitle, 'The external title stays unchanged before the first line')
+    await sampleAt(2)
+    assert.equal(session.metadata.title, firstLine, 'The first line starts without waiting for a progress sample')
+
+    store.playing = false
+    await nextTick()
+    assert.equal(session.metadata.title, originalTitle)
+    store.playing = true
+    await nextTick()
+    assert.equal(session.metadata.title, firstLine)
+    store.localBase64Img = 'data:image/png;base64,eA=='
+    const beforeArtworkPositions = positions.length
+    test.listeners.get('mediaSession:updateArtwork')()
+    assert.equal(session.metadata.title, firstLine, 'Refreshing artwork retains the lyric title')
+    assert.equal(positions.length, beforeArtworkPositions, 'Refreshing artwork must not reset position')
+
+    store.bluetoothLyricsEnabled = false
+    await nextTick()
+    assert.equal(session.metadata.title, originalTitle, 'Disabling restores the original title immediately')
+    store.bluetoothLyricsEnabled = true
+    store.lyric = { lrc: { lyric: '没有时间戳的歌词' } }
+    await nextTick()
+    assert.equal(session.metadata.title, originalTitle, 'Untimed lyrics keep the song title')
+    store.lyric = { lrc: { lyric: '[00:00.00]纯音乐，请欣赏' } }
+    await nextTick()
+    assert.equal(session.metadata.title, originalTitle, 'Instrumental placeholders keep the song title')
+    store.lyric = { lrc: { lyric: `[00:01.00]${firstLine}` } }
+    await nextTick()
+    assert.equal(session.metadata.title, firstLine)
+    store.songList.push({ id: 2, name: '下一首' })
+    store.songId = 2
+    store.currentIndex = 1
+    await nextTick()
+    assert.equal(session.metadata.title, '下一首', 'Never publish the previous track’s lyric on a new song')
+    store.songList.splice(0)
+    await nextTick()
+    assert.equal(session.metadata, null, 'Clearing the queue clears the external display')
+  } finally { test.dispose() }
+}
+
+console.log('Media Session checks passed: startup, headset actions, state/position sync, Bluetooth lyrics and platform fallbacks')

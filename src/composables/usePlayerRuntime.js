@@ -1,4 +1,4 @@
-import { watch } from 'vue';
+import { shallowRef, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import pinia from '../store/pinia';
 import { usePlayerStore } from '../store/playerStore';
@@ -9,6 +9,10 @@ let unwatchSongSignature = null;
 let unwatchLyric = null;
 let unwatchPlaying = null;
 let initialized = false;
+
+const LYRIC_SYNC_BIAS_SEC = 0.2;
+// 歌词面板可以提前高亮第一行，外部设备只显示当前曲目已经开始的歌词。
+export const currentTimedLyric = shallowRef(null);
 
 const playerStore = usePlayerStore(pinia);
 const {
@@ -61,6 +65,7 @@ function stopLyricIndexSync() {
 
 function applyCurrentLyricIndex(index) {
     const normalizedIndex = Number.isInteger(index) ? index : -1;
+    if (normalizedIndex === -1) currentTimedLyric.value = null;
     if (currentLyricIndex.value === normalizedIndex) return;
 
     playerStore.currentLyricIndex = normalizedIndex;
@@ -90,7 +95,17 @@ function rebuildLyricsTimeline() {
 }
 
 export function syncLyricIndexForSeek(seekSeconds) {
-    const nextIndex = findLyricIndexAtTime(lyricsObjArr.value, seekSeconds, 0.2);
+    const timeline = lyricsObjArr.value;
+    const nextIndex = findLyricIndexAtTime(timeline, seekSeconds, LYRIC_SYNC_BIAS_SEC);
+    const row = timeline?.[nextIndex];
+    if (row?.time <= Number(seekSeconds) + LYRIC_SYNC_BIAS_SEC) {
+        const previous = currentTimedLyric.value;
+        if (previous?.row !== row || previous?.songId !== songId.value) {
+            currentTimedLyric.value = { row, songId: songId.value };
+        }
+    } else {
+        currentTimedLyric.value = null;
+    }
     applyCurrentLyricIndex(nextIndex);
     return nextIndex;
 }
@@ -156,5 +171,6 @@ export function destroyLyricRuntime() {
         unwatchPlaying = null;
     }
 
+    currentTimedLyric.value = null;
     initialized = false;
 }
