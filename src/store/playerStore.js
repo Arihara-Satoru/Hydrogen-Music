@@ -114,6 +114,7 @@ export const usePlayerStore = defineStore('playerStore', {
             lyricFurigana: false,
             showSongTranslation: true, // 歌曲名是否显示翻译（原名 (翻译)）
             audioVisualizer: false, // 是否显示顶部音频可视化
+            bluetoothLyricsEnabled: false, // 借用 Windows 媒体标题逐句显示歌词
             isDesktopLyricOpen: false, // 桌面歌词是否打开
             desktopLyricEnabled: false, // 记住用户开关选择，重启时恢复；与实际窗口状态分开
             coverBlur: false, // 播放页使用封面模糊背景
@@ -128,6 +129,6 @@ export const usePlayerStore = defineStore('playerStore', {
     },
     selectedPersist: {
         storage: persistedPlayerStorage,
-        pick: ['progress','volume','playbackRate','playMode','shuffleIndex','listInfo','songId','currentIndex','time','quality','lyricType','musicVideo','musicVideoMode','lyricBlur','lyricFurigana','showSongTranslation','audioVisualizer','desktopLyricEnabled','coverBlur','dynamicTheme','customThemeColor','chorusMode']
+        pick: ['progress','volume','playbackRate','playMode','shuffleIndex','listInfo','songId','currentIndex','time','quality','lyricType','musicVideo','musicVideoMode','lyricBlur','lyricFurigana','showSongTranslation','audioVisualizer','bluetoothLyricsEnabled','desktopLyricEnabled','coverBlur','dynamicTheme','customThemeColor','chorusMode']
     },
 })

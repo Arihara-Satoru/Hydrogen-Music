@@ -1,10 +1,12 @@
 import pinia from '../store/pinia'
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { usePlayerStore } from '../store/playerStore'
 import { startMusic, pauseMusic, playNext, playLast, changeProgress } from './player'
 import { getSongDisplayName } from './songName'
 import { resolveImageUrl } from './imageUtils'
+import { hasTimedLyrics } from './lyricCore'
+import { currentTimedLyric } from '../composables/usePlayerRuntime'
 
 function getCurrentTrack(storeRefs) {
   const { songList, currentIndex } = storeRefs
@@ -36,7 +38,21 @@ export function initMediaSession() {
 
   const playerStore = usePlayerStore(pinia)
   const refs = storeToRefs(playerStore)
-  const { songList, currentIndex, playing, progress, time, playbackRate, localBase64Img, showSongTranslation } = refs
+  const { playing, progress, time, playbackRate, localBase64Img, showSongTranslation } = refs
+  const { bluetoothLyricsEnabled, lyric, songId } = refs
+  const isWindowsDesktop = window.process?.platform === 'win32'
+  const currentTrack = computed(() => getCurrentTrack(refs))
+  const canSyncLyrics = computed(() => isWindowsDesktop && bluetoothLyricsEnabled.value === true && hasTimedLyrics(lyric.value))
+  const bluetoothLyricTitle = computed(() => {
+    if (!canSyncLyrics.value || !playing.value) return ''
+    const line = currentTimedLyric.value
+    if (!line || line.songId !== songId.value) return ''
+    const track = currentTrack.value
+    if (!track || songId.value == null || String(track.id) !== String(songId.value)) return ''
+    const text = typeof line.row.lyric === 'string' ? line.row.lyric.trim() : ''
+    return text === '纯音乐，请欣赏' ? '' : text
+  })
+  let trackTitle = ''
 
   // 平台与节流参数（封面仅换曲更新；进度略动态且限流）
   const POS_MIN_INTERVAL = 1000 // macOS 更保守，Windows/其他约 1s
@@ -98,9 +114,15 @@ export function initMediaSession() {
     } catch (_) {}
   }
 
-  const updateMetadata = () => {
-    const cur = getCurrentTrack(refs)
-    if (!cur) return
+  const updateMetadata = ({ resetPosition = true } = {}) => {
+    const cur = currentTrack.value
+    if (!cur) {
+      trackTitle = ''
+      try {
+        if (isWindowsDesktop && navigator.mediaSession.metadata) navigator.mediaSession.metadata = null
+      } catch (_) {}
+      return
+    }
     const title = getSongDisplayName(cur, 'Hydrogen Music', showSongTranslation.value)
     const artist = Array.isArray(cur.ar) ? cur.ar.map(a => a && a.name).filter(Boolean).join(', ') : (cur.artist || '')
     const album = (cur.al && cur.al.name) || cur.album || ''
@@ -119,10 +141,14 @@ export function initMediaSession() {
         url: (typeof cur.url === 'string') ? cur.url : ''
       }
 
-      navigator.mediaSession.metadata = new window.MediaMetadata({ title, artist, album, artwork: metadata.artwork })
+      trackTitle = title
+      navigator.mediaSession.metadata = new window.MediaMetadata({
+        title: bluetoothLyricTitle.value || title, artist, album, artwork: metadata.artwork
+      })
       // 发送给 mpris（Linux）桥接
       try { window.playerApi?.sendMetaData?.(metadata) } catch (_) {}
     } catch (_) {}
+    if (!resetPosition) return
     updatePlaybackState()
     // 换曲瞬间：强制把位置归零，避免系统控件保留上一首进度
     updatePosition({ forceZero: true })
@@ -167,7 +193,18 @@ export function initMediaSession() {
 
   // Static strategy
   // 1) 仅在曲目切换时设置元数据并进度归零
-  watch([songList, currentIndex, showSongTranslation], () => updateMetadata(), { immediate: true })
+  watch(currentTrack, () => updateMetadata(), { immediate: true })
+  watch(showSongTranslation, () => updateMetadata({ resetPosition: false }))
+  if (isWindowsDesktop) {
+    watch(bluetoothLyricTitle, (line) => {
+      // 原地更新标题，避免逐句重发封面、重置进度或触发 Linux 元数据桥接。
+      try {
+        const metadata = navigator.mediaSession.metadata
+        const title = line || trackTitle
+        if (metadata && metadata.title !== title) metadata.title = title
+      } catch (_) {}
+    }, { flush: 'post' })
+  }
   // 2) 仅在播放状态或倍速切换时刷新一次位置（不走每秒更新）
   watch([playing, playbackRate], () => { updatePlaybackState(); updatePositionThrottled({ force: true }) }, { immediate: true })
 
@@ -186,7 +223,7 @@ export function initMediaSession() {
     // 本地音乐封面异步到达后，补一次 metadata（仅当当前曲目未切换）
     window.addEventListener('mediaSession:updateArtwork', () => {
       // 仅刷新 metadata，不动 position，避免产生闪烁；macOS 下只更新一次 artwork
-      updateMetadata()
+      updateMetadata({ resetPosition: false })
     })
   } catch (_) {}
 }

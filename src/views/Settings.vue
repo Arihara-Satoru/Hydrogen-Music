@@ -1376,6 +1376,31 @@ const clearFmRecent = () => {
                 </div>
               </div>
             </div>
+            <div v-if="isWindows" class="option">
+              <div class="option-name" id="bluetooth-lyrics-label">蓝牙歌词</div>
+              <div class="option-operation">
+                <div
+                  class="toggle"
+                  role="switch"
+                  tabindex="0"
+                  :aria-checked="playerStore.bluetoothLyricsEnabled === true"
+                  aria-labelledby="bluetooth-lyrics-label"
+                  @click="playerStore.bluetoothLyricsEnabled = !playerStore.bluetoothLyricsEnabled"
+                  @keydown.enter.prevent="playerStore.bluetoothLyricsEnabled = !playerStore.bluetoothLyricsEnabled"
+                  @keydown.space.prevent="playerStore.bluetoothLyricsEnabled = !playerStore.bluetoothLyricsEnabled"
+                >
+                  <div
+                    class="toggle-off"
+                    :class="{ 'toggle-on-in': playerStore.bluetoothLyricsEnabled === true }"
+                  >
+                    {{ playerStore.bluetoothLyricsEnabled === true ? "已开启" : "已关闭" }}
+                  </div>
+                  <Transition name="toggle">
+                    <div class="toggle-on" v-show="playerStore.bluetoothLyricsEnabled === true"></div>
+                  </Transition>
+                </div>
+              </div>
+            </div>
             <div class="option">
               <div class="option-name">显示歌曲翻译</div>
               <div class="option-operation">

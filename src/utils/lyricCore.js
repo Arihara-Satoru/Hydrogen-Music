@@ -424,6 +424,11 @@ function attachWordTimings(rows, wordTimings) {
     });
 }
 
+export function hasTimedLyrics(lyricPayload) {
+    const text = lyricPayload?.lrc?.lyric;
+    return typeof text === 'string' && timeTagSingle.test(text);
+}
+
 export function buildLyricsTimeline(lyricPayload, { songDurationSec = 0, isLocal = false } = {}) {
     if (!lyricPayload || typeof lyricPayload !== 'object') return [];
 
@@ -433,9 +438,7 @@ export function buildLyricsTimeline(lyricPayload, { songDurationSec = 0, isLocal
     const normalizedDuration = Math.max(0, Math.trunc(Number(songDurationSec) || 0));
     const translatedLyricText = lyricPayload.tlyric?.lyric || '';
     const romanizedLyricText = lyricPayload.romalrc?.lyric || '';
-    const hasTimeTag = timeTagSingle.test(originalLyricText);
-
-    if (!hasTimeTag) {
+    if (!hasTimedLyrics(lyricPayload)) {
         return buildPureTextTimeline(originalLyricText, normalizedDuration);
     }
 
