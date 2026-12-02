@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict';
-import { normalizeReleaseNotes } from '../src/utils/releaseNotes.mjs';
+import { normalizeReleaseNotes, splitReleaseNoteCommit } from '../src/utils/releaseNotes.mjs';
 
 assert.deepEqual(
   normalizeReleaseNotes('## 更新日志\n- 新增本地音乐搜索\n- 修复 [`abc1234`](https://example.com) 崩溃'),
   [{ version: '', notes: ['新增本地音乐搜索', '修复 abc1234 崩溃'] }],
+);
+
+assert.deepEqual(
+  splitReleaseNoteCommit('chore(发布): 更新版本至 0.7.9 并记录变更 (92080d0)'),
+  { text: 'chore(发布): 更新版本至 0.7.9 并记录变更', commitHash: '92080d0' },
+);
+
+assert.deepEqual(
+  splitReleaseNoteCommit('优化界面动效与交互反馈'),
+  { text: '优化界面动效与交互反馈', commitHash: '' },
+);
+
+assert.deepEqual(
+  splitReleaseNoteCommit('修复播放异常 (Windows)'),
+  { text: '修复播放异常 (Windows)', commitHash: '' },
 );
 
 assert.deepEqual(

@@ -41,6 +41,18 @@ const toPlainLines = (value) => {
     .filter((line) => line && !/^更新日志$/i.test(line));
 };
 
+export const splitReleaseNoteCommit = (note) => {
+  const source = String(note || '');
+  const match = source.match(/^(.*?)(?:\s*\(([0-9a-f]{7,40})\))\s*$/i);
+  if (!match || !match[1].trim()) {
+    return { text: source, commitHash: '' };
+  }
+  return {
+    text: match[1].trimEnd(),
+    commitHash: match[2],
+  };
+};
+
 export const normalizeReleaseNotes = (releaseNotes) => {
   const entries = Array.isArray(releaseNotes)
     ? releaseNotes
