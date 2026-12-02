@@ -16,7 +16,11 @@ const decodeEntities = (value) => value
   .replace(/&#39;|&apos;/gi, "'");
 
 const toPlainLines = (value) => {
-  const source = String(value || '').trim();
+  const source = String(value || '')
+    // The download guide is the final section of the GitHub release page.
+    .replace(/^##[ \t]+下载指南[ \t]*\r?\n[\s\S]*$/m, '')
+    .replace(/<h2\b[^>]*>\s*下载指南\s*<\/h2>[\s\S]*$/i, '')
+    .trim();
   if (!source) return [];
 
   const text = /<\/?[a-z][\s\S]*>/i.test(source)

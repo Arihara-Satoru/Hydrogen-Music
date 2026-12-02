@@ -12,6 +12,16 @@ assert.deepEqual(
 );
 
 assert.deepEqual(
+  normalizeReleaseNotes('## 更新日志\r\n- 优化启动速度\r\n\r\n## 下载指南\r\n### Windows\r\n- 安装包'),
+  [{ version: '', notes: ['优化启动速度'] }],
+);
+
+assert.deepEqual(
+  normalizeReleaseNotes('<h2>更新日志</h2><li>优化启动速度</li><h2>下载指南</h2><h3>Windows</h3><li>安装包</li>'),
+  [{ version: '', notes: ['优化启动速度'] }],
+);
+
+assert.deepEqual(
   normalizeReleaseNotes([{ version: '0.7.0', note: '- 新增功能' }, { version: '0.6.9', note: '' }]),
   [{ version: '0.7.0', notes: ['新增功能'] }],
 );

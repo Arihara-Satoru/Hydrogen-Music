@@ -176,6 +176,8 @@ jobs:
             done
           } > RELEASE_NOTES.md
 
+          node scripts/release-download-guide.mjs release "${REPOSITORY_URL}" "${TAG}" >> RELEASE_NOTES.md
+
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
@@ -185,8 +187,8 @@ jobs:
         run: |
           TAG="${{ steps.notes.outputs.tag }}"
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --notes-file RELEASE_NOTES.md
             gh release upload "${TAG}" release/* --clobber
+            gh release edit "${TAG}" --notes-file RELEASE_NOTES.md
           else
             gh release create "${TAG}" \
               --title "${TAG}" \
