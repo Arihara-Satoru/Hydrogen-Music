@@ -151,6 +151,11 @@ app.whenReady().then(async () => {
                 simulatedNow += 130;
                 await frames(2);
                 const glyphs = slots.map(el => el.firstChild);
+                const targetAngle = el => {
+                    const opacity = Number(el.style.getPropertyValue('--word-opacity'));
+                    return parseFloat(el.style.getPropertyValue('--word-angle')) / (1 - opacity ** 2);
+                };
+                const initialAngles = glyphs.slice(0, 2).map(targetAngle);
                 const mid = {
                     opacity: glyphs.map(el=>Number(getComputedStyle(el).opacity)),
                     heights: glyphs.map(el=>el.style.getPropertyValue('--word-y')),
@@ -162,10 +167,13 @@ app.whenReady().then(async () => {
                 await frames(2);
                 const current = document.querySelector('.current-line__text:not(.lyric-tail)');
                 const animation = current.getAnimations()[0];
+                const tailGlyphs = [...document.querySelectorAll('.lyric-tail .lyric-word')];
                 const handoff = {
                     text: current.getAttribute('aria-label'),
                     promoted: Boolean(animation && new DOMMatrix(animation.effect.getKeyframes()[0].transform).m42 > 0),
-                    tailVisible: [...document.querySelectorAll('.lyric-tail .lyric-word')].some(el=>Number(getComputedStyle(el).opacity)>0),
+                    tailVisible: tailGlyphs.some(el=>Number(getComputedStyle(el).opacity)>0),
+                    tailKeepsAngles: initialAngles.every((angle, i) =>
+                        tailGlyphs[i] && Math.abs(angle - targetAngle(tailGlyphs[i])) < 1e-9),
                     next: document.querySelector('.next-line:not(.next-preview-leave-active) p').textContent,
                 };
                 await progress(10.5);
@@ -182,7 +190,7 @@ app.whenReady().then(async () => {
         assert.notEqual(motion.mid.heights[0], motion.mid.heights[1]);
         assert.notEqual(motion.mid.angles[0], motion.mid.angles[1]);
         assert.ok(motion.mid.slotPositionsUnchanged && motion.mid.previewStayed);
-        assert.deepEqual(motion.handoff, { text: '下来', promoted: true, tailVisible: true, next: '然后' });
+        assert.deepEqual(motion.handoff, { text: '下来', promoted: true, tailVisible: true, tailKeepsAngles: true, next: '然后' });
         assert.ok(motion.seekRestored && motion.seekSkipped && motion.noTail);
         await run('await song(); await progress(14.5); await frames(5);');
 

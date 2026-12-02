@@ -686,7 +686,17 @@ const currentLyricWords = computed(() => {
     if (!currentSong.value) return [];
     return resolveDesktopLyricLine(lyricsArray.value[displayedLyricIndex.value], selectedLyricType.value).words;
 });
-const currentLyricGlyphs = computed(() => buildDesktopLyricGlyphs(currentLyricWords.value));
+
+const glyphsByRow = new WeakMap();
+const getRowGlyphs = (row, words) => {
+    if (!row || !words.length) return [];
+    // The outgoing tail must continue the same randomly chosen trajectories.
+    if (!glyphsByRow.has(row)) glyphsByRow.set(row, buildDesktopLyricGlyphs(words));
+    return glyphsByRow.get(row);
+};
+const currentLyricGlyphs = computed(() =>
+    getRowGlyphs(lyricsArray.value[displayedLyricIndex.value], currentLyricWords.value),
+);
 
 const glyphStyle = (glyph, handoffTime) => {
     const progress = calculateLyricWordProgress(glyph.word, lyricTime.value);
@@ -799,7 +809,7 @@ watch([displayedLyricIndex, lyricsArray, selectedLyricType], async ([index, rows
     const outgoingRect = outgoing.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
     const handoffTime = lyricTime.value;
-    const glyphs = buildDesktopLyricGlyphs(previous.words);
+    const glyphs = getRowGlyphs(rows[previousIndex], previous.words);
     // Keep the departing glyphs in their original wrapping and outside the new row's layout.
     if (glyphs.some(glyph => glyph.end <= handoffTime && calculateDesktopLyricFloat(glyph, handoffTime, motionStart.value) < 1)) {
         floatingTail.value = {
