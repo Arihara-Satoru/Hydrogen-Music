@@ -51,7 +51,7 @@ export function buildDesktopLyricGlyphs(words) {
     const canPair = word => word.duration <= 0.22 && word.text.trim().length > 0;
     for (let i = 0; i + 1 < words.length; i += 1) {
         const gapMs = Math.round((ends[i + 1] - ends[i]) * 1000);
-        if (gapMs < 0 || gapMs > 80 || !canPair(words[i]) || !canPair(words[i + 1])) continue;
+        if (gapMs < 0 || gapMs > 120 || !canPair(words[i]) || !canPair(words[i + 1])) continue;
         // Let both words finish before they lift. Never chain more than two.
         floatStarts[i] = floatStarts[i + 1] = Math.max(ends[i], ends[i + 1]);
         floatDurations[i] = floatDurations[i + 1] = Math.min(floatDurations[i], floatDurations[i + 1]);

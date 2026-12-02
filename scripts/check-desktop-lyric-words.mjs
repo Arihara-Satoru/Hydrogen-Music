@@ -50,8 +50,8 @@ assert.equal(calculateLyricWordProgress(word, NaN), 0);
 
 const rapid = buildDesktopLyricGlyphs([
     { text: '快', startTime: 1, duration: 0.12 },
-    { text: '点', startTime: 1.12, duration: 0.06 },
-    { text: '走', startTime: 1.18, duration: 0.07 },
+    { text: '点', startTime: 1.12, duration: 0.12 },
+    { text: '走', startTime: 1.24, duration: 0.07 },
 ]);
 const slow = buildDesktopLyricGlyphs([
     { text: '慢', startTime: 1, duration: 0.8 },
@@ -61,9 +61,9 @@ assert.equal(rapid[0].floatStart, rapid[1].end, 'pair lifts together after both 
 assert.equal(rapid[0].floatDuration, rapid[1].floatDuration, 'pair follows the same tempo');
 assert.equal(rapid[2].floatStart, rapid[2].end, 'third word keeps its own beat');
 assert.ok(rapid[0].floatDuration < slow[0].floatDuration, 'dense words float faster');
-assert.equal(calculateDesktopLyricFloat(rapid[0], 1.15, 0), 0, 'first word waits briefly for its pair');
-assert.equal(calculateDesktopLyricFloat(rapid[0], 1.19, 1.15), 1, 'seek does not replay a skipped word');
-assert.ok(calculateDesktopLyricFloat(rapid[0], 1.22, 0) > 0, 'pair starts moving after the second word');
+assert.equal(calculateDesktopLyricFloat(rapid[0], 1.22, 0), 0, 'first word waits briefly for its pair');
+assert.equal(calculateDesktopLyricFloat(rapid[0], 1.25, 1.15), 1, 'seek does not replay a skipped word');
+assert.ok(calculateDesktopLyricFloat(rapid[0], 1.27, 0) > 0, 'pair starts moving after the second word');
 assert.deepEqual(normalizeLyricWords([word], '不同的文本'), []);
 assert.deepEqual(normalizeLyricWords([{ ...word, duration: -1 }], '好'), []);
 assert.deepEqual(normalizeLyricWords([{ ...word, startTime: Infinity }], '好'), []);
