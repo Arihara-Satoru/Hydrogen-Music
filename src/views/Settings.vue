@@ -203,6 +203,12 @@ const lyricSize = ref(20);
 const tlyricSize = ref(13);
 const rlyricSize = ref(12);
 const furiganaSize = ref(FURIGANA_SIZE.default);
+const lyricFontSizeFields = [
+  { name: "lyricSize", id: "lyric-size", label: "歌词字体大小", size: lyricSize },
+  { name: "tlyricSize", id: "tlyric-size", label: "歌词翻译字体大小", size: tlyricSize },
+  { name: "rlyricSize", id: "rlyric-size", label: "音译歌词字体大小", size: rlyricSize },
+  { name: "furiganaSize", id: "furigana-size", label: "假名注音字体大小", size: furiganaSize },
+];
 const lyricInterlude = ref(13);
 const searchAssistLimit = ref(8);
 const autoPlayOnStartup = ref(false);
@@ -1508,35 +1514,15 @@ const clearFmRecent = () => {
                 <input v-model="searchAssistLimit" name="searchAssistLimit" />
               </div>
             </div>
-            <div class="option">
-              <div class="option-name">歌词字体大小</div>
-              <div class="option-operation">
-                <input v-model="lyricSize" name="lyricSize" />
-              </div>
-            </div>
-            <div class="option">
-              <div class="option-name">歌词翻译字体大小</div>
-              <div class="option-operation">
-                <input v-model="tlyricSize" name="tlyricSize" />
-              </div>
-            </div>
-            <div class="option">
-              <div class="option-name">音译歌词字体大小</div>
-              <div class="option-operation">
-                <input v-model="rlyricSize" name="rlyricSize" />
-              </div>
-            </div>
-            <div class="option">
-              <label class="option-name" for="furigana-size">假名注音字体大小 (px)</label>
+            <div v-for="field in lyricFontSizeFields" :key="field.name" class="option">
+              <label class="option-name" :for="field.id">{{ field.label }}</label>
               <div class="option-operation">
                 <input
-                  id="furigana-size"
-                  v-model.number="furiganaSize"
-                  name="furiganaSize"
-                  type="number"
-                  :min="FURIGANA_SIZE.min"
-                  :max="FURIGANA_SIZE.max"
-                  step="1"
+                  :id="field.id"
+                  v-model="field.size.value"
+                  :name="field.name"
+                  class="lyric-size-input"
+                  inputmode="numeric"
                 />
               </div>
             </div>
@@ -2564,7 +2550,7 @@ const clearFmRecent = () => {
             input {
               padding: 5px 1px;
             }
-            #furigana-size:focus-visible {
+            .lyric-size-input:focus-visible {
               outline: 2px solid var(--text);
               outline-offset: 2px;
             }

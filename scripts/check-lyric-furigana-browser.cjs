@@ -37,9 +37,20 @@ async function checkWindow(load) {
             const chineseSkipped = workerStarts === 0 && !plain.querySelector('ruby') && !document.querySelector('.furigana-toggle');
             await fixture.update({ enabled: false });
             const toggle = document.querySelector('.song-control .furigana-toggle');
-            const romaToggle = [...document.querySelectorAll('.song-control [data-tour="player-roma"]')]
-                .find(el => getComputedStyle(el).display !== 'none');
+            const romaToggle = document.querySelector('.song-control [data-tour="player-roma"]');
             const sidebarOrder = toggle.getBoundingClientRect().bottom <= romaToggle.getBoundingClientRect().top;
+            const rubyIcon = toggle.querySelector('svg');
+            const romaIcon = romaToggle.querySelector('svg');
+            const matchingGlyphs = romaIcon.textContent.trim() === '音'
+                && romaIcon.querySelector('rect').isEqualNode(rubyIcon.querySelector('rect'))
+                && getComputedStyle(romaIcon.querySelector('text')).font === getComputedStyle(rubyIcon.querySelector('text')).font
+                && romaIcon.getBoundingClientRect().width === rubyIcon.getBoundingClientRect().width;
+            romaToggle.click();
+            await waitFor(() => document.querySelector('.roma'), '音译歌词 did not show');
+            const romaEnabled = romaToggle.getAttribute('aria-pressed') === 'true';
+            romaToggle.click();
+            await waitFor(() => !document.querySelector('.roma'), '音译歌词 did not hide');
+            const romaToggled = romaEnabled && romaToggle.getAttribute('aria-pressed') === 'false';
             const started = performance.now();
             toggle.click();
             await waitFor(() => plain.querySelectorAll('rt').length === 2, 'worker did not return readings');
@@ -52,6 +63,13 @@ async function checkWindow(load) {
             await fixture.showSettings(true);
             const sizeInput = document.querySelector('#furigana-size');
             await waitFor(() => sizeInput.value === '14', 'default size not shown in Settings');
+            const sizeInputBounds = sizeInput.getBoundingClientRect();
+            const sharedSizeFields = ['lyricSize', 'tlyricSize', 'rlyricSize', 'furiganaSize'].every(name => {
+                const input = document.querySelector('.settings-page input[name="' + name + '"]');
+                const bounds = input.getBoundingClientRect();
+                return input.type === 'text' && input.labels.length === 1 && bounds.left === sizeInputBounds.left
+                    && bounds.width === sizeInputBounds.width && getComputedStyle(input).textAlign === 'center';
+            });
             sizeInput.value = '22';
             sizeInput.dispatchEvent(new Event('input', { bubbles: true }));
             document.querySelector('.settings-page .save').click();
@@ -79,10 +97,10 @@ async function checkWindow(load) {
                 && plain.querySelectorAll('rt').length === 2;
             await fixture.update({ track: 'chinese' });
             const switched = !plain.querySelector('ruby') && plain.textContent === '明天见';
-            return { defaultOff, hidden, chineseSkipped, sidebarOrder, switched, toggledOn, turnedOff, cached,
-                withoutRoma, savesSize, clampsSize, defaultSize, readings, translated, plainHeight, rubyHeight, firstLoadMs };
+            return { defaultOff, hidden, chineseSkipped, sidebarOrder, matchingGlyphs, romaToggled, switched, toggledOn, turnedOff, cached,
+                withoutRoma, sharedSizeFields, savesSize, clampsSize, defaultSize, readings, translated, plainHeight, rubyHeight, firstLoadMs };
         })()`);
-        for (const key of ['defaultOff', 'hidden', 'chineseSkipped', 'sidebarOrder', 'switched', 'toggledOn', 'turnedOff', 'cached', 'withoutRoma', 'savesSize', 'clampsSize']) {
+        for (const key of ['defaultOff', 'hidden', 'chineseSkipped', 'sidebarOrder', 'matchingGlyphs', 'romaToggled', 'switched', 'toggledOn', 'turnedOff', 'cached', 'withoutRoma', 'sharedSizeFields', 'savesSize', 'clampsSize']) {
             assert.equal(result[key], true, key);
         }
         assert.deepEqual(result.readings, [['目', 'め'], ['映', 'うつ']]);
