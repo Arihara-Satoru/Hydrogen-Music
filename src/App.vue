@@ -13,6 +13,7 @@ import { initTogetherSession, destroyTogetherSession } from './utils/listenToget
 import { installSpacePlaybackShortcut } from './utils/playbackKeyboard.mjs';
 import { pauseMusic, startMusic } from './utils/player';
 import { ensureDeviceRegistered } from './utils/musicUrlResolver';
+import { installAiMusicBridge } from './utils/aiMusicBridge';
 
 import { usePlayerStore } from './store/playerStore';
 import { useOtherStore } from './store/otherStore';
@@ -56,6 +57,7 @@ let disposeCheckUpdate = null;
 let disposeManualUpdateAvailable = null;
 let disposeSpaceShortcut = null;
 let disposeAnimationRecorder = null;
+let disposeAiMusicBridge = null;
 
 watch([() => playerStore.dynamicTheme, () => playerStore.customThemeColor, currentCoverUrl], ([enabled, customColor, coverUrl]) => {
     if (customColor) {
@@ -74,6 +76,7 @@ watch(() => playerStore.currentMusic, currentMusic => {
 });
 
 onMounted(() => {
+    disposeAiMusicBridge = installAiMusicBridge();
     if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.animationDiagnosticsEnabled) {
         void import('./utils/playerAnimationRecorder').then(({ installPlayerAnimationRecorder }) => {
             disposeAnimationRecorder = installPlayerAnimationRecorder(playerStore);
@@ -101,6 +104,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    disposeAiMusicBridge?.();
     disposeAnimationRecorder?.();
     disposeSpaceShortcut?.();
     disposeSpaceShortcut = null;

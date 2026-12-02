@@ -10,6 +10,7 @@
     "email": "384678120@qq.com"
   },
   "scripts": {
+    "check:ai-music": "node scripts/check-ai-music.cjs",
     "dev": "vite",
     "build": "vite build",
     "test": "node --test scripts/checks/runner.test.mjs && node scripts/run-checks.mjs quick",
@@ -83,6 +84,7 @@
     "check:search-typewriter": "node scripts/check-search-typewriter.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@vueuse/core": "^14.4.0",
     "axios": "^1.17.0",
     "dbus-next": "^0.10.2",
@@ -99,7 +101,8 @@
     "music-metadata": "^11.12.3",
     "nanoid": "^5.1.11",
     "node-id3": "^0.2.9",
-    "sharp": "^0.34.5"
+    "sharp": "^0.34.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electron/asar": "^3.4.1",

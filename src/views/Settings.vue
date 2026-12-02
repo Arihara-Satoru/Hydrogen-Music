@@ -20,6 +20,7 @@ import Selector from "../components/Selector.vue";
 import StartupPreviewModal from "../components/StartupPreviewModal.vue";
 import FontSelector from "../components/FontSelector.vue";
 import ListeningSettings from "../components/ListeningSettings.vue";
+import AiMusicSettings from "../components/AiMusicSettings.vue";
 import { setTheme, getSavedTheme } from "@/utils/theme";
 import { getDynamicThemeColor } from "@/utils/dynamicTheme";
 import { resolveImageUrl } from "@/utils/imageUtils";
@@ -1770,6 +1771,7 @@ const clearFmRecent = () => {
           </div>
         </div>
         <div class="settings-item">
+          <AiMusicSettings />
           <h2 class="item-title" data-tour="other-settings">其他</h2>
           <div class="line"></div>
           <div class="item-options">

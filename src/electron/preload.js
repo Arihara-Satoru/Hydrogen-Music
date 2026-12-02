@@ -298,6 +298,17 @@ contextBridge.exposeInMainWorld("windowApi", {
   musicProcessControl,
   hidePlayer,
   setSettings,
+  getAiMusicState: () => ipcRenderer.invoke('ai-music:get-state'),
+  configureAiMusic: (options) => ipcRenderer.invoke('ai-music:configure', options),
+  rotateAiMusicToken: () => ipcRenderer.invoke('ai-music:rotate-token'),
+  resumeAiMusicRequests: () => ipcRenderer.invoke('ai-music:resume'),
+  getAiMusicConnection: () => ipcRenderer.invoke('ai-music:get-connection'),
+  onAiMusicAuthRequest: (callback) => {
+    const listener = (_event, request) => callback?.(request);
+    ipcRenderer.on('ai-music:auth-request', listener);
+    return () => ipcRenderer.removeListener('ai-music:auth-request', listener);
+  },
+  respondAiMusicAuth: (response) => ipcRenderer.send('ai-music:auth-response', response),
   getAutoLaunchState: () => ipcRenderer.invoke('get-auto-launch-state'),
   setAutoLaunchEnabled: (enabled) => ipcRenderer.invoke('set-auto-launch-enabled', enabled),
   getSettings: () => ipcRenderer.invoke("get-settings"),

@@ -89,6 +89,7 @@ let loadMainContentRef = null;
 // 标记是否为“设置里手动检查更新”流程，以避免弹出大窗
 let manualUpdateCheckInProgress = false;
 let hasDevServer = false;
+let aiMusicService = null;
 let kugouApiReadyPromise = Promise.resolve({
   ready: false,
   error: "kugou-api-not-started",
@@ -390,6 +391,16 @@ if (!gotTheLock) {
       return { ready: false, error: err?.message || "unknown error" };
     });
     await kugouApiReadyPromise;
+    const { installAiMusicService } = require('./src/electron/aiMusicService.cjs');
+    try {
+      aiMusicService = await installAiMusicService({
+        ipcMain, getWindow: () => myWindow, getApiReady: () => kugouApiReadyPromise,
+        getElectronStore, safeStorage: require('electron').safeStorage,
+      });
+    } catch (_) {
+      // An optional AI service must never prevent normal player startup.
+      console.warn('[AI Music] 服务初始化失败，播放器继续启动');
+    }
     setSplashStatus("正在加载播放器...", 82);
     if (typeof loadMainContentRef === "function") loadMainContentRef();
 
@@ -445,6 +456,7 @@ if (!gotTheLock) {
     // 注销所有快捷键
     globalShortcut.unregisterAll();
     stopKugouMusicApi();
+    void aiMusicService?.close();
   });
 
   app.on("before-quit", () => {

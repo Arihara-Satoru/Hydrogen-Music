@@ -18,6 +18,7 @@ const check = (id, group, title, options = {}) => ({
 })
 
 export const checks = [
+  check('ai-music', 'logic', 'AI 音乐 MCP 权限、限速与写入核验', { extension: 'cjs' }),
   check('account-social', 'logic', '账号资料、社交及 QQ 会话', { vmModules: true }),
   check('account-auth', 'logic', '登录续期凭证与过期响应处理', { vmModules: true }),
   check('adaptive-loudness', 'logic', '实时响度 DSP 与校准'),
@@ -86,6 +87,7 @@ export const checks = [
   }),
 
   check('default-theme', 'electron', '默认主题真实样式', { extension: 'cjs' }),
+  check('ai-music-browser', 'electron', 'AI 音乐设置真实 Vue 交互与双主题布局', { extension: 'cjs' }),
   check('desktop-lyric-words-browser', 'electron', '桌面歌词逐字高亮及播放同步', { extension: 'cjs' }),
   check('fm-cover-animation', 'electron', 'FM 封面入场与中断动画', { extension: 'cjs' }),
   check('fm-theme', 'electron', 'FM 双布局及动态主题', { extension: 'cjs' }),
