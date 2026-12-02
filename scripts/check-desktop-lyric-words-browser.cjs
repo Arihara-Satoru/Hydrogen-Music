@@ -234,6 +234,64 @@ app.whenReady().then(async () => {
         await run('song(false); await progress(10.5); await frames(30);');
         assert.equal(await run('readWords().length'), 0, 'ordinary LRC fallback still renders');
         assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), '你好');
+        console.log('Desktop word check: follow cover colors');
+        const colors = await run(`
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 48;
+            const ctx = canvas.getContext('2d');
+            const cover = (main, other) => {
+                ctx.fillStyle = main;
+                ctx.fillRect(0, 0, 48, 48);
+                if (other) {
+                    ctx.fillStyle = other;
+                    ctx.fillRect(32, 0, 16, 48);
+                }
+                return canvas.toDataURL();
+            };
+            const useCover = async coverUrl => {
+                await send({type:'song-change',song:{name:'封面配色测试',coverUrl},lyrics:[{time:0,lyric:'封面'}]});
+                await frames(24);
+            };
+            const theme = () => {
+                const root = document.querySelector('.endfield-lyric');
+                const text = root.querySelector('.current-line__text');
+                return {
+                    highlight: root.style.getPropertyValue('--lyric-color'),
+                    background: root.style.getPropertyValue('--lyric-surface'),
+                    outline: getComputedStyle(text).textShadow,
+                };
+            };
+            await useCover(cover('#e8ded0', '#22262b'));
+            if (!document.querySelector('.control-dock')) document.querySelector('button[aria-label="打开桌面歌词设置"]').click();
+            await frames(4);
+            const toggle = document.querySelector('button[aria-label="跟随封面配色"]');
+            toggle.click();
+            await frames(24);
+            const dual = theme();
+            const enabled = toggle.getAttribute('aria-pressed');
+            const root = document.querySelector('.endfield-lyric');
+            root.classList.remove('is-transparent');
+            const panelBackground = getComputedStyle(document.querySelector('.current-line')).backgroundColor;
+            root.classList.add('is-transparent');
+            await useCover(cover('#29334c'));
+            const single = theme();
+            await useCover('');
+            const missing = theme();
+            document.querySelector('.color-picker-row button').click();
+            await frames(1);
+            const manual = toggle.getAttribute('aria-pressed');
+            return {dual, enabled, panelBackground, single, missing, manual};
+        `);
+        assert.equal(colors.enabled, 'true');
+        assert.equal(colors.dual.highlight, '#e8ded0');
+        assert.equal(colors.dual.background, '#22262b');
+        assert.match(colors.dual.outline, /rgb\(34, 38, 43\)/);
+        assert.equal(colors.panelBackground, 'rgb(34, 38, 43)');
+        assert.equal(colors.single.highlight, '#29334c');
+        assert.equal(colors.single.background, '#f8f8f4');
+        assert.equal(colors.missing.highlight, '#fffa00');
+        assert.equal(colors.missing.background, '');
+        assert.equal(colors.manual, 'false');
         console.log('Desktop word check: compact settings source height');
         for (const height of [220, 280, 330]) {
             win.setContentSize(760, height);

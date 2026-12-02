@@ -379,17 +379,18 @@
                             字体与颜色
                             <span>TYPE & COLOR</span>
                         </legend>
-                        <div class="color-picker-row" role="radiogroup" aria-label="歌词高亮颜色">
+                        <div class="color-picker-row" role="group" aria-label="歌词配色">
                             <button
                                 v-for="preset in LYRIC_COLOR_PRESETS"
                                 :key="preset.value"
                                 type="button"
                                 class="color-swatch"
-                                :class="{ 'is-active': lyricColor.toLowerCase() === preset.value.toLowerCase() }"
+                                :class="{ 'is-active': !followCoverColor && lyricColor.toLowerCase() === preset.value.toLowerCase() }"
+                                :aria-pressed="!followCoverColor && lyricColor.toLowerCase() === preset.value.toLowerCase()"
                                 :style="{ '--swatch-color': preset.value }"
                                 :title="preset.label"
                                 :aria-label="preset.label"
-                                @click="lyricColor = preset.value"
+                                @click="setManualLyricColor(preset.value)"
                             >
                                 <span class="color-swatch__dot"></span>
                             </button>
@@ -401,14 +402,24 @@
                                 aria-label="自定义颜色"
                             >
                                 <input
-                                    v-model="lyricColor"
+                                    :value="lyricColor"
                                     type="color"
                                     class="custom-color-input"
                                     aria-label="选择自定义颜色"
+                                    @input="setManualLyricColor($event.target.value)"
                                 />
                                 <span v-if="!isCustomColorActive" class="color-swatch__plus" aria-hidden="true">+</span>
                                 <span v-else class="color-swatch__dot"></span>
                             </label>
+                            <button
+                                type="button"
+                                class="color-swatch cover-color-swatch"
+                                :class="{ 'is-active': followCoverColor }"
+                                :aria-pressed="followCoverColor"
+                                aria-label="跟随封面配色"
+                                title="跟随封面配色"
+                                @click="followCoverColor = !followCoverColor"
+                            >封面</button>
                         </div>
                         <div class="font-stepper">
                             <button type="button" aria-label="减小歌词字体" @click="adjustFontSize(-2)">−</button>
@@ -455,6 +466,7 @@ import {
     interpolateLyricTime, normalizeLyricWords, resolveDesktopLyricLine,
 } from '../utils/desktopLyricTiming.mjs';
 import { findLyricIndexAtTime } from '../utils/lyricCore';
+import { extractDesktopLyricPalette } from '../utils/desktopLyricPalette.mjs';
 import OnboardingTour from './OnboardingTour.vue';
 
 const LYRIC_TYPE_OPTIONS = Object.freeze([
@@ -504,6 +516,7 @@ const loadDesktopLyricConfig = () => {
             locked: value.locked === true,
             lyricFontSize: Number.isFinite(fontSize) ? Math.max(18, Math.min(52, fontSize)) : 28,
             lyricColor: color,
+            followCoverColor: value.followCoverColor === true,
             selectedLyricType: lyricType,
             compactMode: value.compactMode === true,
             transparentMode: value.transparentMode === true,
@@ -528,6 +541,8 @@ const locked = ref(savedConfig.locked ?? false);
 const seekPreviewTime = ref(null);
 const lyricFontSize = ref(savedConfig.lyricFontSize ?? 28);
 const lyricColor = ref(savedConfig.lyricColor || DEFAULT_LYRIC_COLOR);
+const followCoverColor = ref(savedConfig.followCoverColor === true);
+const coverPalette = ref(null);
 const selectedLyricType = ref(savedConfig.selectedLyricType ?? 'auto');
 const compactMode = ref(savedConfig.compactMode ?? false);
 const transparentMode = ref(savedConfig.transparentMode ?? false);
@@ -540,8 +555,13 @@ const controlDockRef = ref(null);
 const controlDockBodyRef = ref(null);
 
 const isCustomColorActive = computed(() =>
-    !LYRIC_COLOR_PRESETS.some(preset => preset.value.toLowerCase() === lyricColor.value.toLowerCase())
+    !followCoverColor.value && !LYRIC_COLOR_PRESETS.some(preset => preset.value.toLowerCase() === lyricColor.value.toLowerCase())
 );
+
+const setManualLyricColor = color => {
+    lyricColor.value = color;
+    followCoverColor.value = false;
+};
 
 const handleDockWheel = event => {
     const el = controlDockBodyRef.value;
@@ -635,6 +655,7 @@ const persistDesktopLyricConfig = bounds => {
                 locked: locked.value,
                 lyricFontSize: lyricFontSize.value,
                 lyricColor: lyricColor.value,
+                followCoverColor: followCoverColor.value,
                 selectedLyricType: selectedLyricType.value,
                 compactMode: compactMode.value,
                 transparentMode: transparentMode.value,
@@ -645,7 +666,7 @@ const persistDesktopLyricConfig = bounds => {
 };
 
 watch(
-    [locked, lyricFontSize, selectedLyricType, compactMode, transparentMode, lyricColor],
+    [locked, lyricFontSize, selectedLyricType, compactMode, transparentMode, lyricColor, followCoverColor],
     () => persistDesktopLyricConfig(),
     { flush: 'sync' },
 );
@@ -793,6 +814,19 @@ watch(lyricTime, time => {
     }
 });
 
+watch(() => followCoverColor.value ? coverUrl.value : '', async (source, _, onCleanup) => {
+    coverPalette.value = null;
+    if (!source) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    try {
+        const palette = await extractDesktopLyricPalette(source, controller.signal);
+        if (!controller.signal.aborted) coverPalette.value = palette;
+    } catch (_) {
+        // Broken or unreadable art leaves the user's manual palette available.
+    }
+});
+
 watch([displayedLyricIndex, lyricsArray, selectedLyricType], async ([index, rows, type], [previousIndex, previousRows, previousType]) => {
     const stage = lyricStage.value;
     const row = rows[index];
@@ -856,7 +890,10 @@ const rootStyle = computed(() => ({
     '--line-progress': `${lineProgress.value}%`,
     '--track-progress': `${displayedTrackProgress.value}%`,
     '--lyric-size': `${lyricFontSize.value}px`,
-    '--lyric-color': lyricColor.value,
+    '--lyric-color': coverPalette.value?.highlight ?? lyricColor.value,
+    '--lyric-surface': coverPalette.value?.background,
+    '--lyric-idle': coverPalette.value?.text,
+    '--lyric-filled': coverPalette.value?.highlight,
 }));
 
 const nativeDragEnabled = computed(() => isMac && !locked.value);
@@ -1992,7 +2029,7 @@ button:focus-visible {
     padding: 14px 20px 16px 23px;
     overflow: hidden;
     color: var(--ef-on-dock);
-    background: var(--ef-dock);
+    background: var(--lyric-surface, var(--ef-dock));
     clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
 }
 
@@ -2008,7 +2045,7 @@ button:focus-visible {
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    color: rgb(244 244 238 / 62%);
+    color: var(--lyric-idle, rgb(244 244 238 / 62%));
     font: 8px/1 'Bender-Bold', Consolas, monospace;
     font-variant-numeric: tabular-nums;
     letter-spacing: .14em;
@@ -2019,7 +2056,7 @@ button:focus-visible {
     z-index: 1;
     margin: 0;
     overflow: hidden;
-    color: rgb(244 244 238 / 36%);
+    color: var(--lyric-idle, rgb(244 244 238 / 36%));
     font: var(--lyric-size)/1.28 'SourceHanSansCN-Heavy', 'Microsoft YaHei', sans-serif;
     letter-spacing: -.025em;
     overflow-wrap: anywhere;
@@ -2032,7 +2069,7 @@ button:focus-visible {
     content: attr(data-text);
     position: absolute;
     inset: 0;
-    color: var(--ef-on-dock);
+    color: var(--lyric-filled, var(--ef-on-dock));
     clip-path: inset(0 calc(100% - var(--line-progress)) 0 0);
     transition: clip-path 280ms linear;
     pointer-events: none;
@@ -2045,7 +2082,7 @@ button:focus-visible {
 .current-line--timed {
     overflow: visible;
     clip-path: none;
-    background: linear-gradient(225deg, transparent 12.7px, var(--ef-dock) 0);
+    background: linear-gradient(225deg, transparent 12.7px, var(--lyric-surface, var(--ef-dock)) 0);
 }
 
 .current-line__text.current-line__text--timed {
@@ -2067,7 +2104,7 @@ button:focus-visible {
     position: absolute;
     z-index: 3;
     pointer-events: none;
-    color: var(--ef-on-dock);
+    color: var(--lyric-idle, var(--ef-on-dock));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2919,6 +2956,20 @@ button:focus-visible {
     transition: opacity 180ms ease 70ms;
 }
 
+.cover-color-swatch {
+    flex: 0 0 auto;
+    padding-inline: 4px;
+    background: var(--lyric-surface, var(--ef-surface));
+    color: var(--lyric-filled, var(--ef-ink));
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.cover-color-swatch:focus-visible {
+    outline: 2px solid var(--ef-ink) !important;
+    outline-offset: 2px;
+}
+
 .next-preview-leave-active {
     display: none !important;
 }
@@ -3544,18 +3595,18 @@ button:focus-visible {
     width: fit-content;
     max-width: 100%;
     overflow: visible;
-    color: #ffffff;
+    color: var(--lyric-idle, #ffffff);
     letter-spacing: 0.02em;
-    /* 8-direction crisp contour outline - clean strokes, zero ugly muddy box */
+    --lyric-outline: var(--lyric-surface, rgb(0 0 0 / 96%));
     text-shadow:
-        -1.2px -1.2px 0 rgba(0, 0, 0, 0.96),
-         0     -1.2px 0 rgba(0, 0, 0, 0.96),
-         1.2px -1.2px 0 rgba(0, 0, 0, 0.96),
-        -1.2px  0     0 rgba(0, 0, 0, 0.96),
-         1.2px  0     0 rgba(0, 0, 0, 0.96),
-        -1.2px  1.2px 0 rgba(0, 0, 0, 0.96),
-         0      1.2px 0 rgba(0, 0, 0, 0.96),
-         1.2px  1.2px 0 rgba(0, 0, 0, 0.96),
+        -1.2px -1.2px 0 var(--lyric-outline),
+         0     -1.2px 0 var(--lyric-outline),
+         1.2px -1.2px 0 var(--lyric-outline),
+        -1.2px  0     0 var(--lyric-outline),
+         1.2px  0     0 var(--lyric-outline),
+        -1.2px  1.2px 0 var(--lyric-outline),
+         0      1.2px 0 var(--lyric-outline),
+         1.2px  1.2px 0 var(--lyric-outline),
          0      2px   4px rgba(0, 0, 0, 0.72);
 }
 
