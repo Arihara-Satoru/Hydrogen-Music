@@ -53,8 +53,8 @@ export function buildDesktopLyricGlyphs(words) {
                 text, word, part, parts: pieces.length,
                 end: word.startTime + word.duration,
                 x: direction * (2 + (i * 5 % 7)),
-                y: -(10 + Math.random() * 12),
-                angle: direction * (4 + Math.random() * 8),
+                y: -(9 + Math.random() * 17),
+                angle: direction * (1 + Math.random() * 11),
             };
         });
     });
