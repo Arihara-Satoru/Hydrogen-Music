@@ -242,53 +242,50 @@ function buildSearchResult(type, rawList) {
     return response
 }
 
-/**
- * 调用此接口获取轮播图（酷狗 /pc/diantai），
- * 并将响应归一化为 Banner 组件期望的 NetEase 格式。
- */
-export function getBanner() {
-    return request({
-        url: '/pc/diantai',
-        method: 'get',
-        params: {}
-    }).then(data => {
-        // 酷狗 adservice 返回的数据可能在多处嵌套
-        const rawList = toArray(
-            data?.data?.list ||
-            data?.data?.data ||
-            data?.data?.ads ||
-            data?.data?.banner ||
-            data?.data ||
-            data?.list ||
-            data?.ads ||
-            []
-        )
+function normalizeBanners(data) {
+    if (Number(data?.status) === 0) return []
+    const rawList = [
+        data?.data?.list, data?.data?.data, data?.data?.ads, data?.data?.banner,
+        data?.data, data?.list, data?.ads, data?.banners,
+    ].find(Array.isArray) || []
 
-        const banners = rawList.map(item => {
-            // 提取图片：酷狗广告服务常用 img_url / code / pic 等字段
-            const pic = item.img_url || item.code || item.pic || item.imageUrl || item.img || item.image || ''
-            // 提取跳转链接
-            const url = item.url || item.extra?.url || item.jump_url || item.link || ''
-            // 跳转类型
-            const jumpType = item.jump_type || item.targetType || item.type || ''
-            // 标题
-            const typeTitle = item.title || item.name || item.typeTitle || item.ad_name || ''
-
-            return {
-                ...item,
-                pic,
-                imageUrl: pic,
-                url,
-                targetType: jumpType,
-                targetId: item.id || item.targetId || item.target_id || '',
-                typeTitle,
-                bannerId: item.id || item.bannerId || item.ad_id || '',
-                titleColor: item.titleColor || item.title_color || item.color || '',
-            }
-        })
-
-        return { banners }
+    return rawList.flatMap(item => {
+        if (!item || typeof item !== 'object') return []
+        const image = [item.img_url, item.code, item.pic, item.imageUrl, item.img, item.image]
+            .find(value => typeof value === 'string' && /^(https?:)?\/\//i.test(value.trim()))
+        if (!image) return []
+        // 酷狗 CDN 支持 HTTPS；保留原查询参数，不附加网易云专用的 param。
+        const pic = image.trim().replace(/^\/\//, 'https://')
+            .replace(/^http:\/\/([^/]*\.)?kugou\.com\//i, 'https://$1kugou.com/')
+            .replace(/\{size\}/g, '720')
+        return [{
+            ...item,
+            pic,
+            imageUrl: pic,
+            url: item.url || item.extra?.url || item.jump_url || item.link || '',
+            // 酷狗的 jump_type 与网易云 targetType 不是同一套枚举，不能直接传给详情弹窗。
+            targetType: item.targetType ?? 3000,
+            targetId: item.targetId || item.target_id || '',
+            typeTitle: item.title || item.name || item.typeTitle || item.ad_name || '',
+            bannerId: item.id || item.bannerId || item.ad_id || '',
+            titleColor: item.titleColor || item.title_color || item.color || '',
+        }]
     })
+}
+
+/** 保留 PC 轮播源，网络失败或没有有效图片时回退到乐库轮播。 */
+export async function getBanner() {
+    let lastError
+    for (const url of ['/pc/diantai', '/yueku/banner']) {
+        try {
+            const data = await request({ url, method: 'get', params: {}, timeout: 6500 })
+            const banners = normalizeBanners(data)
+            if (banners.length) return { banners }
+        } catch (error) {
+            lastError = error
+        }
+    }
+    throw lastError || new Error('暂时没有可用的轮播图')
 }
 
 /**

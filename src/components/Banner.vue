@@ -1,15 +1,18 @@
 <script setup>
-  import { ref, computed, onActivated, inject } from 'vue'
-  import { onBeforeRouteLeave } from 'vue-router';
+  import { ref, computed, onActivated, onDeactivated, onBeforeUnmount, inject } from 'vue'
   import { getBanner } from '../api/other';
   import SkeletonBox from './base/SkeletonBox.vue';
   const homeSectionReady = inject('homeSectionReady', () => {})
   const bannerLoaded = ref(false)
+  const bannerError = ref(false)
+  let loading = false
+  let active = false
   const bannerSessionCache = new Map()
   const emit = defineEmits(['open-breaking-news'])
   const timer1 = ref(null)
   const timer2 = ref(null)
   const timer3 = ref(null)
+  const wrapTimer = ref(null)
   const leftVal = ref(0)
   const imgWidth = ref(35)
   const currentIndex = ref(0)
@@ -26,39 +29,57 @@
     if (count <= 15) return { dot: '1.4vw', active: '2.8vw' }
     return { dot: '0.8vw', active: '1.4vw' }
   })
-  //获取轮播图，0为pc端轮播图,此处选择的是ipad端
-  async function loadData(type) {
-      if (bannerSessionCache.has(type)) {
-          bannerList.value = bannerSessionCache.get(type)
+  async function loadData() {
+      if (bannerSessionCache.has('home')) {
+          bannerList.value = bannerSessionCache.get('home')
           return
       }
-      const bannerData = await getBanner(type)
+      const bannerData = await getBanner()
       const banners = Array.isArray(bannerData?.banners) ? bannerData.banners : []
-      bannerSessionCache.set(type, banners)
+      if (!banners.length) throw new Error('暂时没有可用的轮播图')
+      bannerSessionCache.set('home', banners)
       bannerList.value = banners
-      bannerLoaded.value = true
   }
 
-  onActivated(async () => {
+  async function loadBanners() {
+      if (loading) return
+      loading = true
+      bannerLoaded.value = false
+      bannerError.value = false
       try {
-          await loadData(3)
-          bannerStart()
+          await loadData()
+          if (active) bannerStart()
       } catch (error) {
+          bannerError.value = true
           console.error('加载首页轮播失败:', error)
       } finally {
+          loading = false
           bannerLoaded.value = true
           homeSectionReady('banner')
       }
+  }
+
+  onActivated(() => {
+      active = true
+      loadBanners()
   })
 
-    onBeforeRouteLeave(() => {
-        clearInterval(timer1.value)
-    })
+  function stopBanner() {
+      active = false
+      clearInterval(timer1.value)
+      clearTimeout(timer2.value)
+      clearTimeout(timer3.value)
+      clearTimeout(wrapTimer.value)
+      leftVal.value = currentIndex.value * imgWidth.value
+      transitionTime.value = 0
+  }
+  onDeactivated(stopBanner)
+  onBeforeUnmount(stopBanner)
 
     //banner开始轮播
     function bannerStart() {
         clearInterval(timer1.value)
-        if (bannerList.value.length < 2) return
+        if (!active || bannerList.value.length < 2) return
         timer1.value = setInterval(() => {
             nextImg()
         }, 3000);
@@ -71,11 +92,12 @@
 
     //banner下一张
     function nextImg() {
+        if (bannerList.value.length < 2) return
         if(leftVal.value == (bannerList.value.length-1) * imgWidth.value) {
             transitionTime.value = 0.8
             leftVal.value += imgWidth.value
             currentIndex.value = 0
-            setTimeout(()=>{
+            wrapTimer.value = setTimeout(()=>{
                 transitionTime.value = 0
                 leftVal.value = 0
            },transitionTime.value * 1000)
@@ -154,10 +176,14 @@
         <div v-if="!bannerLoaded" class="banner-img banner-skeleton" aria-hidden="true">
             <SkeletonBox width="100%" height="100%" border-radius="0" />
         </div>
+        <div v-else-if="bannerError" class="banner-img banner-empty" role="status">
+            <span>轮播图暂时无法加载</span>
+            <button type="button" @click="loadBanners">重新加载</button>
+        </div>
         <div v-else class="banner-img" @mouseenter="bannerMouse(true)" @mouseleave="bannerMouse(false)">
             <div class="img-box" :style="{ transform: `translate3d(-${leftVal}vw, 0, 0)`, transition: `transform ${transitionTime}s` }">
-                <img @click="bannerItem(item, index)" v-for="(item, index) in bannerList" :src="(item.pic || item.imageUrl) + '?param=720y280'" alt="">
-                <img v-if="bannerList.length" :src="(bannerList[0].pic || bannerList[0].imageUrl) + '?param=720y280'" alt="">
+                <img @click="bannerItem(item, index)" v-for="(item, index) in bannerList" :key="index" :src="item.pic || item.imageUrl" :alt="item.typeTitle || '首页推荐'">
+                <img v-if="bannerList.length > 1" :src="bannerList[0].pic || bannerList[0].imageUrl" alt="" aria-hidden="true">
             </div>
         </div>
         <div v-if="!bannerLoaded" class="selector-box skeleton-selectors" aria-hidden="true">
@@ -185,6 +211,22 @@
         .skeleton-selectors{
             gap: 0.6vw;
         }
+        .banner-empty{
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            color: var(--text-secondary, #666);
+            font-size: 13px;
+            button{
+                color: inherit;
+                background: transparent;
+                border: 1px solid currentColor;
+                padding: 6px 12px;
+                cursor: pointer;
+            }
+        }
         .banner-img{
             width: 35vw;
             height: 13.7vw;
@@ -201,6 +243,9 @@
                 left: 0px;
                 img{
                     width: 100%;
+                    height: 13.7vw;
+                    flex-shrink: 0;
+                    object-fit: cover;
                     &:hover{
                         cursor: pointer;
                     }

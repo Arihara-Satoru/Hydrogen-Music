@@ -39,6 +39,7 @@ export const checks = [
   check('favorite-playlist', 'logic', '喜欢歌单及竞态模拟', { vmModules: true }),
   check('fm-cache-cleanup', 'logic', 'FM 近期记录缓存清理'),
   check('global-shortcuts', 'logic', '快捷键默认值、冲突与清理模拟', { extension: 'cjs' }),
+  check('home-banner', 'logic', '首页轮播映射与备用源回退', { vmModules: true }),
   check('kugou-compatibility', 'logic', '酷狗搜索与歌单兼容模拟', { vmModules: true }),
   check('listen-together', 'logic', '一起听响应映射与状态模拟', { vmModules: true }),
   check('listening-features', 'logic', '听歌偏好、黑名单与上报模拟', { vmModules: true }),

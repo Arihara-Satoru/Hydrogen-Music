@@ -128,11 +128,24 @@ app.whenReady().then(async () => {
     assert.equal(await win.webContents.executeJavaScript('document.querySelectorAll(".skeleton-box").length'), 0, 'No permanent skeletons after failure');
     assert.equal(await win.webContents.executeJavaScript('ready'), 1, 'Startup readiness is still notified');
     await win.webContents.executeJavaScript('reactivate()');
-    assert.deepEqual(await win.webContents.executeJavaScript('calls'), { banner: 1, songs: 2, 0: 1, 1: 1, 2: 1, 3: 2 }, 'Reuse successful and empty results; retry failed sections');
-    assert.equal(await win.webContents.executeJavaScript('snapshot().busy'), 2);
-    await win.webContents.executeJavaScript(`requests.songs.resolve({result: [{id: 1, name: '测试歌曲', ar: []}]}); requests['3'].resolve({list: []}); flush()`);
+    assert.deepEqual(await win.webContents.executeJavaScript('calls'), { banner: 2, songs: 2, 0: 1, 1: 1, 2: 1, 3: 2 }, 'Reuse successful results; retry failed sections and empty banners');
+    assert.equal(await win.webContents.executeJavaScript('snapshot().busy'), 3);
+    await win.webContents.executeJavaScript(`requests.banner.reject(new Error('banner unavailable')); requests.songs.resolve({result: [{id: 1, name: '测试歌曲', ar: []}]}); requests['3'].resolve({list: []}); flush()`);
     assert.equal(await win.webContents.executeJavaScript('snapshot().busy'), 0);
     assert.equal(await win.webContents.executeJavaScript('document.querySelector(".song-name").textContent'), '测试歌曲');
+    assert.equal(await win.webContents.executeJavaScript('document.querySelector(".banner-empty button").textContent'), '重新加载');
+    await win.webContents.executeJavaScript('document.querySelector(".banner-empty button").click(); flush()');
+    assert.equal(await win.webContents.executeJavaScript('calls.banner'), 3, 'Empty/error banner can be retried in place');
+    await win.webContents.executeJavaScript(`requests.banner.resolve({banners: [{pic: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', typeTitle: '测试轮播'}]}); flush()`);
+    const bannerImage = await win.webContents.executeJavaScript(`(() => {
+      const img = document.querySelector('.banner-img img');
+      return {loaded: img.complete && img.naturalWidth > 0, count: document.querySelectorAll('.banner-img img').length, query: img.src.includes('?param=')};
+    })()`);
+    assert.ok(bannerImage.loaded, 'Image can decode without appending NetEase query parameters');
+    assert.equal(bannerImage.count, 1, 'Single-image banner does not need a loop clone');
+    assert.equal(bannerImage.query, false);
+    await win.webContents.executeJavaScript('reactivate()');
+    assert.equal(await win.webContents.executeJavaScript('calls.banner'), 3, 'Successful banner is cached across route activation');
     console.log('Home skeleton checks passed: loading, independent completion, errors, empty results, cache, retry, themes, sizing and reduced motion.');
   } finally {
     win.destroy();

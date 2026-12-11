@@ -166,6 +166,8 @@ request.interceptors.response.use(function (response) {
     }
 
     const suppressGlobalNotice = url.startsWith('/listen/together/') || url === '/comment/music/send'
+      || url === '/pc/diantai'
+      || url === '/yueku/banner'
       || url === '/audio/match'
       || url === '/search'
       || url === '/comment/floor/send'
