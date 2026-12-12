@@ -12,7 +12,7 @@
     @click="changeOptionsVisible"
     @keydown="handleKeydown"
   >
-    <div class="selector-head">
+    <div class="selector-head" :style="{ anchorName }">
       <span class="select-head-cont" :class="{ 'long-label': isLongLabel(current?.label) }">{{ current?.label }}</span>
     </div>
     <teleport to="body">
@@ -22,6 +22,7 @@
           :id="listId"
           role="listbox"
           :style="{
+            positionAnchor: anchorName,
             maxHeight: maxItems * 34 + 'px',
           }"
           v-show="option"
@@ -65,6 +66,7 @@ const overlay = ref();
 const option = ref(false);
 const activeIndex = ref(0);
 const listId = useId();
+const anchorName = `--selector-${listId}`;
 const current = computed(() =>
   props.options.find((x) => x.value === props.modelValue)
 );
@@ -94,7 +96,13 @@ const handleEnter = (el) => {
   const height = Math.min(desiredHeight, openAbove ? above : below);
   el.style.width = `${rect.width}px`;
   el.style.maxHeight = `${height}px`;
-  el.style.top = `${openAbove ? rect.top - height : rect.bottom}px`;
+  // Keep the teleported list attached even when layout shifts without a scroll event.
+  if (window.CSS?.supports('top', 'anchor(bottom)')) {
+    el.style.top = openAbove ? 'auto' : 'anchor(bottom)';
+    el.style.bottom = openAbove ? 'anchor(top)' : 'auto';
+  } else {
+    el.style.top = `${openAbove ? rect.top - height : rect.bottom}px`;
+  }
   el.style.left = `${Math.max(0, Math.min(rect.left, window.innerWidth - rect.width))}px`;
   el.dataset.placement = openAbove ? "top" : "bottom";
 };

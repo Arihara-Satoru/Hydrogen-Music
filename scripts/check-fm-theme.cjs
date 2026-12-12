@@ -13,11 +13,15 @@ if (!process.versions.electron) {
 
 const { app, BrowserWindow } = require('electron');
 app.disableHardwareAcceleration();
-const { parse, compileStyle } = require('@vue/compiler-sfc');
+const { parse, compileScript, compileStyle } = require('@vue/compiler-sfc');
 const root = path.resolve(__dirname, '..');
 const { descriptor } = parse(fs.readFileSync(path.join(root, 'src/components/PersonalFM.vue'), 'utf8'));
 const { descriptor: settings } = parse(fs.readFileSync(path.join(root, 'src/views/Settings.vue'), 'utf8'));
-const layoutOption = settings.template.content.match(/<div class="option" v-if="userStore\.personalFMPage">\s*<label[^>]*for="personal-fm-layout"[\s\S]*?<\/select>\s*<\/div>\s*<\/div>/)?.[0];
+const layoutOption = settings.template.content.match(/<div class="option" v-if="userStore\.personalFMPage">\s*<div[^>]*id="personal-fm-layout-label"[\s\S]*?<Selector\s+id="personal-fm-layout"[\s\S]*?\/>\s*<\/div>\s*<\/div>/)?.[0];
+const selector = parse(fs.readFileSync(path.join(root, 'src/components/Selector.vue'), 'utf8')).descriptor;
+const selectorFactory = compileScript(selector, { id: 'fm-selector', inlineTemplate: true }).content
+  .replace(/import \{([^}]+)\} from ['"]vue['"];?/g, (_, names) => `const {${names.replace(/ as /g, ': ')}} = Vue;`)
+  .replace('export default', 'return');
 assert.ok(layoutOption, 'Layout selector must be conditional on the FM page switch');
 const layoutRender = require('@vue/compiler-dom').compile(layoutOption, { mode: 'function' }).code;
 const storeSource = fs.readFileSync(path.join(root, 'src/store/userStore.js'), 'utf8');
@@ -93,7 +97,8 @@ app.whenReady().then(async () => {
         state.stopFmTilt = stopFmTilt;
         return state;
       }, render: new Function('Vue', ${JSON.stringify(render)})(Vue) }).mount('#preview');
-      Vue.createApp({setup: () => ({userStore}), render: new Function('Vue', ${JSON.stringify(layoutRender)})(Vue)}).mount('#settings-preview');
+      const Selector = new Function('Vue', ${JSON.stringify(selectorFactory)})(Vue);
+      Vue.createApp({components: {Selector}, setup: () => ({userStore}), render: new Function('Vue', ${JSON.stringify(layoutRender)})(Vue)}).mount('#settings-preview');
       void 0;
       `);
     assert.equal(await win.webContents.executeJavaScript('!!document.querySelector(".fm-mode-trigger")'), true, 'Actual FM template must render');
@@ -351,13 +356,12 @@ app.whenReady().then(async () => {
       const originalSong = state.currentSong, originalHistory = state.playedSongs;
       const originalIndex = state.currentIndex;
       const selector = document.querySelector('#personal-fm-layout');
-      const initial = {layout: selector.value, classic: state.isClassic};
-      const selectLayout = async value => {
-        selector.value = value;
-        selector.dispatchEvent(new Event('change', {bubbles: true}));
-        await Vue.nextTick();
-      };
-      await selectLayout('classic');
+      const initial = {layout: selector.textContent.trim(), classic: state.isClassic};
+      selector.click();
+      await Vue.nextTick();
+      const menu = document.getElementById(selector.getAttribute('aria-controls'));
+      Array.from(menu.children).find(item => item.textContent.trim() === '经典界面').click();
+      await Vue.nextTick();
       const classic = {
         selected: userStore.personalFMLayout,
         root: document.querySelector('.personal-fm').classList.contains('fm-layout-classic'),
@@ -376,7 +380,7 @@ app.whenReady().then(async () => {
       const hidden = !document.querySelector('#personal-fm-layout');
       userStore.personalFMPage = true;
       await Vue.nextTick();
-      const restored = document.querySelector('#personal-fm-layout').value;
+      const restored = document.querySelector('#personal-fm-layout').textContent.trim();
       userStore.personalFMLayout = 'invalid';
       await Vue.nextTick();
       const fallback = !!document.querySelector('.fm-layout-modern .fm-lyrics');
@@ -387,7 +391,7 @@ app.whenReady().then(async () => {
       await Vue.nextTick();
       return {initial, classic, hidden, restored, fallback, modern};
     })()`);
-    assert.equal(selection.initial.layout, 'modern');
+    assert.equal(selection.initial.layout, '歌词水面（新版）');
     assert.equal(selection.initial.classic, false);
     assert.equal(selection.classic.selected, 'classic');
     assert.ok(selection.classic.root);
@@ -397,7 +401,7 @@ app.whenReady().then(async () => {
     for (const key of ['song', 'history', 'index']) assert.ok(selection.classic[key], `Layout change must preserve ${key}`);
     assert.equal(selection.classic.tilt, '0deg');
     assert.ok(selection.hidden);
-    assert.equal(selection.restored, 'classic');
+    assert.equal(selection.restored, '经典界面');
     assert.ok(selection.fallback);
     assert.ok(selection.modern.lyrics && selection.modern.song);
     assert.equal(selection.modern.actions, 0);

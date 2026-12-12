@@ -47,6 +47,12 @@ app.whenReady().then(async () => {
       checks.headFitsTrigger = triggers[0].querySelector('.selector-head').getBoundingClientRect().height === triggers[0].getBoundingClientRect().height;
       checks.noBlankPadding = getComputedStyle(menus[0]).paddingTop === '0px';
       checks.rootFitsWithQuality = rootFits();
+      const spacer = container.firstElementChild;
+      spacer.style.height = '0px';
+      await frame();
+      checks.flushAfterShiftToTop = Math.abs(menus[0].getBoundingClientRect().top - triggers[0].querySelector('.selector-head').getBoundingClientRect().bottom) < 1;
+      spacer.style.height = '100px';
+      await frame();
       const before = menus[0].getBoundingClientRect().top;
       container.scrollTop += 30;
       await frame();
