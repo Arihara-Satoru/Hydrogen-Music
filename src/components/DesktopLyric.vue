@@ -491,7 +491,7 @@ const LYRIC_TYPE_OPTIONS = Object.freeze([
 ]);
 
 const WINDOW_LIMITS = Object.freeze({
-    expanded: { minWidth: 520, minHeight: 280, maxWidth: 1200, maxHeight: 640 },
+    expanded: { minWidth: 0, minHeight: 0, maxWidth: 1200, maxHeight: 640 },
     compact: { targetWidth: 500, targetHeight: 220 },
     free: { minWidth: 0, minHeight: 0, maxWidth: 0, maxHeight: 0 },
 });
@@ -1382,8 +1382,8 @@ const onHandleResizeMove = event => {
     const deltaY = event.screenY - handleResizeStartScreen.y;
 
     const limits = compactMode.value || transparentMode.value ? WINDOW_LIMITS.free : WINDOW_LIMITS.expanded;
-    const minW = Math.max(160, limits.minWidth || 0);
-    const minH = Math.max(60, limits.minHeight || 0);
+    const minW = Math.max(1, limits.minWidth);
+    const minH = Math.max(1, limits.minHeight);
     const maxW = limits.maxWidth > 0 ? limits.maxWidth : 3840;
     const maxH = limits.maxHeight > 0 ? limits.maxHeight : 2160;
 
@@ -3163,7 +3163,8 @@ button:focus-visible {
     }
 }
 
-@media (max-width: 520px), (orientation: portrait) {
+/* The five stacked rows need 408px plus the frame. */
+@media (min-height: 440px) and ((max-width: 520px) or (orientation: portrait)) {
     .endfield-lyric[data-ark-theme='endfield'] {
         padding: 6px;
     }
@@ -3269,7 +3270,7 @@ button:focus-visible {
     }
 }
 
-@media (max-height: 310px) and (min-aspect-ratio: 3 / 2) {
+@media (max-height: 310px) {
     .field-shell {
         grid-template-rows: 58px minmax(0, 1fr) 40px;
     }
@@ -3309,6 +3310,42 @@ button:focus-visible {
         margin-bottom: 5px;
     }
 
+}
+
+@media (max-width: 479px) and (height < 440px), (max-width: 300px), (max-height: 225px) {
+    .field-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 48px minmax(0, 1fr) 36px;
+    }
+
+    .field-rail, .media-field, .header-kicker, .action-label {
+        display: none;
+    }
+
+    .field-header, .lyric-stage, .timeline-dock {
+        grid-column: 1;
+    }
+
+    .field-header { grid-row: 1; }
+    .lyric-stage { grid-row: 2; padding: 6px; }
+    .timeline-dock { grid-row: 3; padding-block: 3px; }
+    .header-drag { padding: 6px 8px; overflow: hidden; }
+    .track-lockup { margin-top: 0; }
+    .header-action { min-width: 36px; padding: 4px; }
+}
+
+@media (max-height: 255px), (max-width: 300px) {
+    .endfield-lyric:not(.is-compact):not(.is-transparent) {
+        .current-line { min-height: 0; padding: 6px 10px; }
+        .current-line__header, .next-line { display: none; }
+    }
+}
+
+@media (max-height: 190px), (max-width: 180px) {
+    .field-shell { grid-template-rows: min(42px, 40vh) minmax(0, 1fr); }
+    .timeline-dock, .track-lockup p { display: none; }
+    .header-action { min-height: 0; }
+    .field-header { overflow: hidden; }
 }
 
 @media (max-height: 330px) {

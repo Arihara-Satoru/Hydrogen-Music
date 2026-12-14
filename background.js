@@ -844,8 +844,6 @@ const createLyricWindow = () => {
   const lyricWin = new BrowserWindow({
     width: 760,
     height: 360,
-    minWidth: 520,
-    minHeight: 280,
     maxWidth: 1200,
     maxHeight: 640,
     frame: false,

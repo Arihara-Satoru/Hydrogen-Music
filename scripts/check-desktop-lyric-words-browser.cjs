@@ -103,6 +103,21 @@ app.whenReady().then(async () => {
         await run(`await (async()=>{for(let i=0;!window.ready;i++){if(i>600)throw Error('fixture did not mount');await new Promise(requestAnimationFrame);}})()`);
         console.log('Desktop word check: timing, pause, seek and sources');
         await run('await song(); await frames(5);');
+        const originalSize = win.getContentSize();
+        for (const [width, height] of [[520, 280], [420, 320], [320, 160], [360, 480]]) {
+            win.setContentSize(width, height);
+            const layout = await run(`
+                await frames(5);
+                const rect = selector => document.querySelector(selector).getBoundingClientRect();
+                const header = rect('.field-header'), stage = rect('.lyric-stage');
+                const line = rect('.current-line__text'), cover = rect('.media-field');
+                return [innerWidth, innerHeight, header.bottom <= stage.top + 1,
+                    line.height > 0 && line.top >= stage.top && line.bottom <= stage.bottom,
+                    !cover.width || cover.left >= stage.right - 1 || cover.top >= stage.bottom - 1];
+            `);
+            assert.deepEqual(layout, [width, height, true, true, true]);
+        }
+        win.setContentSize(...originalSize);
         await run('progress(10.25);');
         let words = await run('readWords()');
         assert.deepEqual(words.map(word => word.text), ['你', '好']);
