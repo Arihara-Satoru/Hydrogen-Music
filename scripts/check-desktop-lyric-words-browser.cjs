@@ -27,14 +27,20 @@ app.whenReady().then(async () => {
             Storage.prototype.getItem = key => key === 'hydrogen:onboarding'
                 ? JSON.stringify({completedStepIds: ONBOARDING_STEPS.map(item => item.id)})
                 : key === 'hydrogen:desktop-lyric-config:v1' ? JSON.stringify(config) : null;
-            Storage.prototype.setItem = () => {};
+            Storage.prototype.setItem = (key, value) => {
+                if (key === 'hydrogen:desktop-lyric-config:v1') Object.assign(config, JSON.parse(value));
+            };
             Storage.prototype.removeItem = () => {};
             let update;
             window.electronAPI = { onLyricUpdate(callback) { update = callback; return () => {}; } };
             const { default: DesktopLyric } = await import('/src/components/DesktopLyric.vue');
-            const instance = createApp(DesktopLyric);
-            instance.config.errorHandler = error => { console.error(error.stack); throw error; };
-            instance.mount('#qa');
+            let instance;
+            const mount = () => {
+                instance = createApp(DesktopLyric);
+                instance.config.errorHandler = error => { console.error(error.stack); throw error; };
+                instance.mount('#qa');
+            };
+            mount();
             const { normalizeKugouKrcLyric } = await import('/src/utils/kugouLyric.js');
             const { buildLyricsTimeline } = await import('/src/utils/lyricCore.js');
             const krc = normalizeKugouKrcLyric('[10000,4000]<0,500,0>你<1500,2000,0>好\\n[14000,4000]<0,1000,0>下<1000,1000,0>句');
@@ -45,6 +51,8 @@ app.whenReady().then(async () => {
             window.readWords = () => [...document.querySelectorAll('.current-line .lyric-word')].map(el=>({text:el.textContent,progress:parseFloat(el.style.getPropertyValue('--word-progress')),clip:getComputedStyle(el,'::after').clipPath,color:getComputedStyle(el,'::after').color}));
             window.frames = async count => {for(let i=0;i<count;i++)await new Promise(requestAnimationFrame);};
             window.unmount = () => instance.unmount();
+            window.remount = async () => { instance.unmount(); mount(); await nextTick(); };
+            window.sourceSong = () => window.send({type:'song-change',song:{name:'歌词来源测试'},lyrics:lines.map(row=>({...row,rlyric:'ni hao'}))});
             window.checkBridge = async () => {
                 const { markRaw } = await import('vue');
                 const { default: pinia } = await import('/src/store/pinia.js');
@@ -220,6 +228,29 @@ app.whenReady().then(async () => {
         await run(`document.querySelector('input[value="trans"]').click(); await frames(5);`);
         assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), 'Next');
         assert.equal(await run('readWords().length'), 0, 'translation never borrows original word timing');
+        console.log('Desktop word check: source preference survives loading, fallback and reopening');
+        await run('await sourceSong(); await progress(14.5); await frames(5);');
+        for (const [type, expected] of [['trans', 'Next'], ['roma', 'ni hao'], ['original', '下句']]) {
+            await run(`document.querySelector('input[value="${type}"]').click(); await frames(2);`);
+            for (const lyrics of ['[]', "[{time:10,lyric:'仅有原文'}]"]) {
+                await run(`await send({type:'song-change',song:{name:'下一首加载中'},lyrics:${lyrics}}); await frames(30);`);
+                assert.equal(await run(`document.querySelector('input[name="lyric-source"]:checked')?.value`), type,
+                    `${type} preference stays selected when the source is temporarily unavailable`);
+                assert.equal(await run(`JSON.parse(localStorage.getItem('hydrogen:desktop-lyric-config:v1')).selectedLyricType`), type,
+                    'fallback must not overwrite the saved source preference');
+                if (lyrics !== '[]') {
+                    assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), '仅有原文');
+                }
+            }
+            await run('await sourceSong(); await progress(14.5); await frames(30);');
+            assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), expected,
+                `${type} resumes when the next song has the preferred source`);
+            await run('await remount(); await sourceSong(); await progress(14.5); await frames(5);');
+            assert.equal(await run(`document.querySelector('.current-line__text').textContent.trim()`), expected,
+                `${type} preference is restored when the lyric window reopens`);
+            await run(`document.querySelector('button[aria-label="打开桌面歌词设置"]').click(); await frames(2);`);
+            assert.equal(await run(`document.querySelector('input[name="lyric-source"]:checked')?.value`), type);
+        }
         await run(`document.querySelector('input[value="original"]').click(); await frames(5);`);
         assert.equal(await run('readWords().length'), 2);
         await run(`document.querySelector('button[aria-label="关闭歌词设置"]').click(); await frames(25);`);

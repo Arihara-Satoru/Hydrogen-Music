@@ -715,7 +715,9 @@ const hasLyricType = type => {
 };
 
 const availableLyricTypes = computed(() =>
-    LYRIC_TYPE_OPTIONS.filter(option => option.value === 'auto' || hasLyricType(option.value)),
+    LYRIC_TYPE_OPTIONS.filter(option =>
+        option.value === 'auto' || option.value === selectedLyricType.value || hasLyricType(option.value),
+    ),
 );
 
 const activeLyricType = computed(
@@ -935,15 +937,6 @@ const rootStyle = computed(() => ({
 
 const nativeDragEnabled = computed(() => isMac && !locked.value);
 
-const ensureAvailableLyricType = () => {
-    if (
-        selectedLyricType.value !== 'auto' &&
-        !availableLyricTypes.value.some(option => option.value === selectedLyricType.value)
-    ) {
-        selectedLyricType.value = 'auto';
-    }
-};
-
 const handleLyricUpdate = (_event, data) => {
     if (!data || typeof data !== 'object') return;
 
@@ -976,7 +969,8 @@ const handleLyricUpdate = (_event, data) => {
         trackProgress.value = 0;
         seekPreviewTime.value = null;
         coverFailed.value = false;
-        ensureAvailableLyricType();
+        // Keep the user's source preference while lyrics load or a song lacks that source.
+        // resolveDesktopLyricLine falls back per line without overwriting the saved choice.
         return;
     }
 
