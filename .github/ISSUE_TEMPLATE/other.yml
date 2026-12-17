@@ -1,0 +1,15 @@
+name: 💬 其他反馈
+description: 询问使用方法、指出文档错误，或反馈其他问题。
+title: "[反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: 请先[搜索已有反馈](https://github.com/Arihara-Satoru/Hydrogen-Music/issues)。内容会公开显示，请勿上传密码、Cookie、登录二维码或个人信息。
+
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 你想询问或反馈什么？
+      description: 如果是使用问题，请说明想完成的操作、遇到的困难和已经试过的方法。
+    validations:
+      required: true

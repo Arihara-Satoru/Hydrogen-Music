@@ -1,0 +1,38 @@
+name: 🎨 界面问题
+description: 反馈布局错位、文字截断、深色模式下看不清内容等显示问题。
+title: "[UI] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 请先[搜索已有反馈](https://github.com/Arihara-Satoru/Hydrogen-Music/issues)。截图前请遮挡账号、登录二维码等隐私信息。
+
+  - type: input
+    id: environment
+    attributes:
+      label: Hydrogen Music 版本和操作系统
+      placeholder: 例如 0.7.9，Windows 11
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 在哪里出现了什么显示问题？
+      description: 请写出页面、操作步骤和预期效果。
+      placeholder: 例如切换到精简模式后，缩小桌面歌词窗口，第二行歌词的下半部分被截断。
+    validations:
+      required: true
+
+  - type: input
+    id: display
+    attributes:
+      label: 显示设置
+      description: 如果使用多台显示器，请注明在哪台屏幕上出现问题。
+      placeholder: 例如外接屏 2560 × 1440，系统缩放 150%，深色模式
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截图或录屏
+      description: 可直接粘贴截图或拖入录屏，尽量保留窗口边缘，方便判断布局。

@@ -1,6 +1,7 @@
 name: 🐛 Bug 反馈
-description: 报告程序问题，帮助我们复现并修复。
+description: 反馈登录失败、播放中断、歌词不同步、闪退等问题。
 title: "[Bug] "
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
