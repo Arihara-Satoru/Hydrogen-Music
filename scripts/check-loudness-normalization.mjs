@@ -226,6 +226,7 @@ failedWorklet.dispose()
 const playerStoreModule = await load('src/store/playerStore.js', {
     pinia: mock({ defineStore: (_id, options) => options.state }),
     '../utils/togetherBridge': mock({ getTogetherPersonalSnapshot: () => null }),
+    '../utils/lyricFurigana': await load('src/utils/lyricFurigana.js'),
 })
 const playerState = playerStoreModule.namespace.usePlayerStore()
 assert.equal('dynamicCompression' in playerState, false)

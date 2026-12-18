@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { createContext, SourceTextModule, SyntheticModule, runInContext } from 'node:vm'
 import { computed, effectScope, nextTick, reactive, ref, watch } from 'vue'
 import { parse } from '@vue/compiler-sfc'
+import { FURIGANA_SIZE, normalizeFuriganaSize } from '../src/utils/lyricFurigana.js'
 import { extractVipInfo, getCurrentVipLevel } from '../src/utils/vipStatus.mjs'
 
 const records = new Map()
@@ -273,6 +274,7 @@ let uiRetryResponder = async () => {
 }
 const settingsContext = createContext({
     console: { ...console, error() {} }, Date, ref, computed, watch, extractVipInfo, getCurrentVipLevel,
+    FURIGANA_SIZE, normalizeFuriganaSize,
     useRouter: () => ({}), useUserStore: () => userStore, usePlayerStore: () => reactive({}),
     useOtherStore: () => reactive({}), useAppUpdate: () => ({ state: ref({ status: 'idle', version: '' }) }),
     window: {}, windowApi: {}, isLogin: () => !!userStore.user,

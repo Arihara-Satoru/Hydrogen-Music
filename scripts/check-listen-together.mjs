@@ -246,9 +246,12 @@ await assert.rejects(requestApi.namespace.togetherRequest('music', 'order_song')
 const persisted = new Map()
 context.localStorage = { getItem: key => persisted.get(key) ?? null, setItem: (key, value) => persisted.set(key, value), removeItem: key => persisted.delete(key) }
 const playerStoreSource = new SourceTextModule(await readFile('src/store/playerStore.js', 'utf8'), { context })
-await playerStoreSource.link(key => key === 'pinia'
-    ? mock({ defineStore: (_id, config) => config })
-    : mock({ getTogetherPersonalSnapshot: () => personal }))
+const storeModules = {
+    pinia: mock({ defineStore: (_id, config) => config }),
+    '../utils/togetherBridge': mock({ getTogetherPersonalSnapshot: () => personal }),
+    '../utils/lyricFurigana': new SourceTextModule(await readFile('src/utils/lyricFurigana.js', 'utf8'), { context }),
+}
+await playerStoreSource.link(key => { assert.ok(storeModules[key], `Unexpected import: ${key}`); return storeModules[key] })
 await playerStoreSource.evaluate()
 playerStoreSource.namespace.usePlayerStore.selectedPersist.storage.setItem('playerStore', JSON.stringify({ songId: 42, progress: 83, volume: .8, listInfo: { type: 'together' } }))
 const resumed = JSON.parse(persisted.get('playerStore'))

@@ -15,8 +15,8 @@ pnpm check:list
 # 完整自动回归：quick + 媒体 + 构建产物 + Electron
 pnpm check:all
 
-# 只跑指定项；ID 见 check:list，多个 ID 用逗号分隔
-pnpm check --only listen-together,media-session
+# 只跑指定项。多个 ID 用逗号分隔，保留引号以兼容 PowerShell
+pnpm check --only "listen-together,media-session"
 
 # 遇到第一个未通过项就停止（默认继续，最后汇总）
 pnpm check:all --fail-fast
@@ -26,7 +26,7 @@ pnpm check:all --fail-fast
 
 ## 分组及前置条件
 
-当前登记 **73 个检查脚本、74 个执行项**：歌单立方体分别提供源码和生产 CSS 两种检查方式。快速组共 54 项；完整自动组共 72 项，另有 2 项手动检查。准确清单以 `pnpm check:list` 为准。
+运行 `pnpm check:list` 查看各组的最新数量和检查 ID。歌单立方体的源码和生产 CSS 分别计为一项，汇总还会单独计入本轮执行的构建准备。
 
 | 命令 | 分组 | 内容与条件 |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ pnpm check:electron --no-build
 ### Electron 与系统环境
 
 - 请先完成 `pnpm install`，确保 Electron / FFmpeg 二进制已下载；不要用 `--ignore-scripts` 建立全新测试环境。
+- 如果媒体检查因 `ffmpeg-static` 目录缺少可执行文件而报 `ENOENT`，运行 `pnpm rebuild ffmpeg-static` 补齐二进制，再用 `pnpm check:media` 验证。
 - Windows/macOS 需要可用桌面会话。Linux 无显示器环境需准备 Electron 系统依赖并通过 Xvfb 等提供显示服务，例如 `xvfb-run -a pnpm check:electron`。此轮整理只在 Windows 验证，跨平台仍需实机确认。
 - 各项**串行执行**，避免同时启动多个 Chromium 抢占资源。`selector-browser` 目前使用固定端口 **5179**，其他进程占用时会明确失败。
 - 子进程自动清除 `ELECTRON_RUN_AS_NODE`，并使用参数数组启动，不依赖不同 shell 的引号和路径转义。

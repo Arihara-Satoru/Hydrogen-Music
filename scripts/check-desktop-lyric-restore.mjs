@@ -5,6 +5,7 @@ import { createApp, nextTick, watch } from 'vue';
 import { createPinia, defineStore, storeToRefs } from 'pinia';
 import { selectedPersistence } from '../src/store/selectedPersistence.js';
 import { normalizeLyricWords } from '../src/utils/desktopLyricTiming.mjs';
+import { FURIGANA_SIZE } from '../src/utils/lyricFurigana.js';
 
 const [storeSource, bridgeSource] = await Promise.all([
     readFile('src/store/playerStore.js', 'utf8'),
@@ -25,7 +26,7 @@ function boot(options = {}) {
     const pinia = createPinia().use(selectedPersistence);
     createApp({}).use(pinia);
     const usePlayerStore = runInNewContext(`${executable(storeSource)}\nusePlayerStore;`, {
-        defineStore, localStorage: storage, getTogetherPersonalSnapshot: () => null,
+        defineStore, FURIGANA_SIZE, localStorage: storage, getTogetherPersonalSnapshot: () => null,
     });
     const store = usePlayerStore(pinia);
     const calls = { create: 0, close: 0, query: 0, payloads: [] };
