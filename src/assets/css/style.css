@@ -75,3 +75,65 @@ button {
 #app {
   text-align: center;
 }
+
+/* The main window and the scaled settings preview share the same handoff. */
+.startup-sleeve {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: size;
+  /* Centre of the record in the 1200 × 750 print, including its letterboxing. */
+  --spindle: calc(50% + min(15.833cqw, 25.333cqh)) calc(50% - min(1.833cqw, 2.933cqh));
+}
+
+.startup-sleeve > img, .startup-page {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.startup-revealing {
+  visibility: hidden;
+}
+
+@property --startup-radius {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: -20%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .startup-revealing {
+    animation: startup-unfold 960ms linear backwards;
+  }
+
+  .startup-revealing > * {
+    mask-image: radial-gradient(circle at var(--spindle), transparent var(--startup-radius), black calc(var(--startup-radius) + 19%));
+  }
+
+  .startup-revealing::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--spindle),
+      transparent var(--startup-radius), #fffce78c calc(var(--startup-radius) + 9%),
+      #fffdecce calc(var(--startup-radius) + 9.2%), #fffce748 calc(var(--startup-radius) + 9.5%),
+      transparent calc(var(--startup-radius) + 19%));
+  }
+
+  .startup-revealing + :is(#app, .startup-page) {
+    animation: startup-settle 960ms cubic-bezier(.28,.04,.14,1) backwards;
+  }
+}
+
+@keyframes startup-unfold {
+  0%, 7% { visibility: visible; --startup-radius: -20%; animation-timing-function: cubic-bezier(.34,.13,.4,1); }
+  90%, 100% { visibility: visible; --startup-radius: 101%; }
+}
+
+@keyframes startup-settle {
+  0%, 16% { transform: scale(1.075); }
+  100% { transform: none; }
+}

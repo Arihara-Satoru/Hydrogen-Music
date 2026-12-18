@@ -111,6 +111,8 @@ if (typeof document !== "undefined") {
 
   function renderProgress(progress) {
     currentProgress = normalizeProgress(progress, currentProgress);
+    // The handoff needs a full bar even when readiness arrives between paints.
+    if (currentProgress === 100) progressBar.style.transition = "none";
     progressBar.style.transform = `scaleX(${currentProgress / 100})`;
     progressNumber.textContent = String(currentProgress).padStart(2, "0");
   }
@@ -148,6 +150,10 @@ if (typeof document !== "undefined") {
     // The one-shot light has already finished on slow launches.
     const [pulse] = document.querySelector(".pulse").getAnimations();
     if (pulse) await pulse.finished.catch(() => {});
+    // capturePage reads the last painted frame. Give the 100% update a paint first.
+    if (!document.hidden) {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
     if (!reduceMotion.matches) return "reveal";
   }
 

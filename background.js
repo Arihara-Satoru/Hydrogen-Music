@@ -274,25 +274,30 @@ const closeSplashWindow = () => {
 
 // Carry the splash across the two native windows. Decode before showing the main
 // window, but don't wait for animation frames from its throttled hidden renderer.
-async function crossfadeSplash(splash, main, timeout = 200) {
+async function prepareSplashReveal(splash, main, timeout) {
   const deadline = Date.now() + timeout;
   const frame = await splash.webContents.capturePage();
-  if (frame.isEmpty() || main.isDestroyed() || main.isVisible()) return;
+  if (frame.isEmpty() || main.isDestroyed() || main.isVisible() || Date.now() >= deadline) return;
   const image = frame.toJPEG(94).toString("base64");
+  main.once("show", () => {
+    main.webContents.executeJavaScript(
+      "document.querySelector('body > .startup-sleeve')?.classList.add('startup-revealing')",
+    ).catch(() => {});
+  });
   await main.webContents.executeJavaScript(`
     (async () => {
-      const sleeve = new Image();
-      sleeve.src = 'data:image/jpeg;base64,${image}';
-      sleeve.alt = '';
-      sleeve.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;pointer-events:none;transform-origin:65% 47%';
-      await sleeve.decode();
+      const frame = new Image();
+      frame.src = 'data:image/jpeg;base64,${image}';
+      frame.alt = '';
+      await frame.decode();
       if (Date.now() >= ${deadline} || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      document.body.append(sleeve);
-      const lift = sleeve.animate([
-        { opacity: 1, transform: 'scale(1)' },
-        { opacity: 0, transform: 'scale(1.09)' }
-      ], { duration: 520, easing: 'cubic-bezier(.28,.03,.16,1)' });
-      lift.onfinish = lift.oncancel = () => sleeve.remove();
+      const sleeve = document.createElement('div');
+      sleeve.className = 'startup-sleeve';
+      sleeve.append(frame);
+      const cleanup = () => sleeve.remove();
+      sleeve.onanimationend = sleeve.onanimationcancel = cleanup;
+      setTimeout(cleanup, 2000);
+      document.getElementById('app').before(sleeve);
     })()
   `);
 }
@@ -669,7 +674,7 @@ const createWindow = (winstate = createMainWindowState()) => {
         if (transition === "reveal" && splashWindow && !splashWindow.isDestroyed()) {
           const timeout = 200;
           await Promise.race([
-            crossfadeSplash(splashWindow, win, timeout),
+            prepareSplashReveal(splashWindow, win, timeout),
             new Promise((resolve) => setTimeout(resolve, timeout)),
           ]);
         }

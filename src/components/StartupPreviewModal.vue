@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { noticeOpen } from "@/utils/dialog";
+import lightPage from "@/assets/startup-light.webp";
+import darkPage from "@/assets/startup-dark.webp";
 
 const props = defineProps({
   show: {
@@ -75,6 +77,7 @@ const scale = ref(0.68);
 const currentStageStatus = ref("正在准备播放器...");
 const currentProgress = ref(16);
 const isIframeLoading = ref(true);
+const revealPage = computed(() => selectedThemeKey.value === "dynamic" && !isIframeLoading.value && currentProgress.value === 100);
 
 let sequenceTimers = [];
 let resizeObserver = null;
@@ -224,7 +227,8 @@ const runSimulation = () => {
     const timer = setTimeout(() => {
       currentStageStatus.value = status;
       currentProgress.value = progress;
-      postMessageToIframe("status", { status, progress });
+      if (revealPage.value) postMessageToIframe("finish");
+      else postMessageToIframe("status", { status, progress });
     }, delay);
     sequenceTimers.push(timer);
   });
@@ -237,9 +241,8 @@ const handleIframeLoaded = () => {
 
 const selectTheme = (key) => {
   if (selectedThemeKey.value === key) return;
-  isIframeLoading.value = true;
   selectedThemeKey.value = key;
-  replayKey.value = Date.now();
+  replay();
 };
 
 const replay = () => {
@@ -472,13 +475,21 @@ onBeforeUnmount(() => {
 
                 <!-- Scaled Iframe Viewport -->
                 <div class="stage-scaler" :style="scalerStyle">
-                  <iframe
-                    ref="iframeRef"
-                    :src="currentSplashUrl"
-                    class="splash-iframe"
-                    title="启动动画实时预览"
-                    @load="handleIframeLoaded"
-                  ></iframe>
+                  <div class="startup-sleeve" :class="{ 'startup-revealing': revealPage }">
+                    <iframe
+                      ref="iframeRef"
+                      :src="currentSplashUrl"
+                      class="splash-iframe"
+                      title="启动动画实时预览"
+                      @load="handleIframeLoaded"
+                    ></iframe>
+                  </div>
+                  <img
+                    v-if="selectedThemeKey === 'dynamic'"
+                    class="startup-page"
+                    :src="currentSplashUrl.includes('dark=1') ? darkPage : lightPage"
+                    alt="播放器界面示例"
+                  />
                 </div>
 
                 <!-- Loading overlay -->

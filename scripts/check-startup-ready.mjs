@@ -58,7 +58,8 @@ const document = {
   querySelector: selector => selector === '.pulse' ? pulse : progress,
   createElementNS: () => ({ setAttribute() {} }),
 }
-vm.runInNewContext(splash, { document, window, URLSearchParams })
+const frames = []
+vm.runInNewContext(splash, { document, window, URLSearchParams, requestAnimationFrame: cb => frames.push(cb) })
 window.setSplashStatus('Loading', 82)
 window.setSplashStatus('Stale', 38)
 assert.equal(progress.style.transform, 'scaleX(0.82)')
@@ -66,9 +67,14 @@ const transition = window.finishSplash()
 assert.equal(window.finishSplash(), transition, 'Finish only once')
 assert.equal(await Promise.race([transition, 'waiting']), 'waiting', 'Let the light pass before revealing the app')
 reveal()
+await new Promise(setImmediate)
+frames.shift()()
+assert.equal(await Promise.race([transition, 'painting']), 'painting', 'Do not capture the old progress frame')
+frames.shift()()
 assert.equal(await transition, 'reveal')
 window.setSplashStatus('Late', 90)
 assert.equal(progress.style.transform, 'scaleX(1)')
+assert.equal(progress.style.transition, 'none')
 motion.matches = true
 vm.runInNewContext(splash, { document, window, URLSearchParams })
 assert.equal(await window.finishSplash(), undefined, 'No handoff animation in reduced motion')
