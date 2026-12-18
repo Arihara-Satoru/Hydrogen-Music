@@ -1596,6 +1596,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                 height: 4vh;
                 position: absolute;
                 transform-origin: center;
+                filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.8));
                 // 初始偏移与 .cover 的内边距一致，四角紧贴放大的封面。
                 // translate 与呼吸动画的 transform 分离，避免外扩时互相覆盖。
                 translate: var(--cover-corner-x) var(--cover-corner-y);
