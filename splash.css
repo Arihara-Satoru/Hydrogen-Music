@@ -1,989 +1,252 @@
-@charset "UTF-8";
-
-/* ========================================================
-   Local Fonts (1:1 with Main Window)
-======================================================== */
-@font-face {
-  font-family: "Gilroy-ExtraBold";
-  src: url("./src/assets/fonts/Gilroy-ExtraBold.woff") format("woff");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Geometos";
-  src: url("./src/assets/fonts/Geometos.woff") format("woff");
-  font-display: swap;
-}
-@font-face {
-  font-family: "Bender-Bold";
-  src: url("./src/assets/fonts/Bender-Bold.woff") format("woff");
-  font-display: swap;
-}
-@font-face {
-  font-family: "SourceHanSansCN-Bold";
-  src: url("./src/assets/fonts/SourceHanSansCN-Bold.otf") format("opentype");
-  font-display: swap;
-}
-@font-face {
-  font-family: "SourceHanSansCN-Heavy";
-  src: url("./src/assets/fonts/SourceHanSansCN-Heavy.otf") format("opentype");
-  font-display: swap;
-}
-
-/* ========================================================
-   1. Standard Non-Dynamic Light Theme
-======================================================== */
 :root {
-  --splash-bg: #f4f6f8;
-  --splash-bg-gradient: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #f4f6f8 60%, #e8ecf0 100%);
-  --splash-surface: rgba(255, 255, 255, 0.92);
-  --splash-surface-border: rgba(0, 0, 0, 0.12);
-  --splash-text-primary: #111214;
-  --splash-text-secondary: #4a453f;
-  --splash-text-muted: #736b63;
-  --splash-accent-primary: #111214;
-  --splash-accent-amber: #f59e0b;
-  --splash-track-bg: rgba(0, 0, 0, 0.08);
-  --splash-grid-line: rgba(0, 0, 0, 0.035);
-  --splash-dock-shadow: 0 12px 30px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.06);
-  --splash-dock-gradient: none;
-
-  --font-logo: "Gilroy-ExtraBold", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-ui: "SourceHanSansCN-Bold", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-title: "Geometos", "SourceHanSansCN-Heavy", sans-serif;
-  --font-mono: "Bender-Bold", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-
-  /* Ambient Properties fallback */
-  --ambient-hue: 210;
-  --ambient-saturation: 28%;
-  --ambient-hue-secondary: 252;
-  --ambient-saturation-secondary: 36%;
-  --ambient-secondary-strength: 1;
-  --ambient-hue-tertiary: 210;
-  --ambient-saturation-tertiary: 28%;
-  --ambient-tertiary-strength: 1;
-  --ambient-primary-x: 12%;
-  --ambient-primary-y: 8%;
-  --ambient-secondary-x: 92%;
-  --ambient-secondary-y: 96%;
-  --ambient-tertiary-x: 52%;
-  --ambient-tertiary-y: 54%;
-  --ambient-gradient-angle: 160deg;
+  /* The same pale blue and graphite papers as the main window. */
+  --paper: #f4f6f8;
+  --ink: #132e3e;
+  --ambient-hue: 194;
+  --ambient-saturation: 58%;
+  --ambient-hue-secondary: 174;
+  --ambient-saturation-secondary: 51%;
+  --ambient-hue-tertiary: 220;
+  --ambient-saturation-tertiary: 60%;
+  --primary: hsl(var(--ambient-hue) var(--ambient-saturation) 48%);
+  --secondary: hsl(var(--ambient-hue-secondary) var(--ambient-saturation-secondary) 59%);
+  --tertiary: hsl(var(--ambient-hue-tertiary) var(--ambient-saturation-tertiary) 45%);
+  --deep: color-mix(in srgb, var(--tertiary) 18%, #071920);
+  --ocean: color-mix(in srgb, var(--primary) 56%, #002448);
+  --tide: color-mix(in srgb, var(--primary) 56%, var(--secondary));
+  --foam: color-mix(in srgb, var(--tide) 35%, #fffde9);
+  --mist: color-mix(in srgb, var(--primary) 10%, white);
+  --accent: color-mix(in srgb, var(--ocean) 74%, var(--ink));
+  --silhouette: #fbfcfc;
+  --coast: cubic-bezier(.16, .82, .2, 1);
 }
 
-/* ========================================================
-   2. Standard Non-Dynamic Dark Theme
-======================================================== */
-html.dark {
-  --splash-bg: #21262b;
-  --splash-bg-gradient: radial-gradient(ellipse at 50% 30%, #2c333a 0%, #21262b 60%, #171b1f 100%);
-  --splash-surface: rgba(35, 42, 49, 0.94);
-  --splash-surface-border: rgba(255, 255, 255, 0.14);
-  --splash-text-primary: #f1f3f5;
-  --splash-text-secondary: #c9ccd2;
-  --splash-text-muted: #8b929a;
-  --splash-accent-primary: #ffffff;
-  --splash-accent-amber: #f59e0b;
-  --splash-track-bg: rgba(255, 255, 255, 0.1);
-  --splash-grid-line: rgba(255, 255, 255, 0.03);
-  --splash-dock-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+:root.dark {
+  color-scheme: dark;
+  --paper: #21262b;
+  --ink: #f2f7f9;
+  --silhouette: #3a4d59;
+  --accent: color-mix(in srgb, var(--tide) 50%, white);
 }
 
-/* ========================================================
-   3. Dynamic Theme (Light): 100% Exact Match with theme.css
-======================================================== */
-html.dynamic-theme {
-  --splash-bg: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.55) 91%);
-  --splash-bg-gradient:
-    radial-gradient(90% 100% at var(--ambient-primary-x) var(--ambient-primary-y), hsl(var(--ambient-hue) var(--ambient-saturation) 58% / 0.52), transparent 68%),
-    radial-gradient(85% 90% at var(--ambient-secondary-x) var(--ambient-secondary-y), hsl(var(--ambient-hue-secondary) var(--ambient-saturation-secondary) 62% / calc(0.40 * var(--ambient-secondary-strength))), transparent 70%),
-    radial-gradient(72% 78% at var(--ambient-tertiary-x) var(--ambient-tertiary-y), hsl(var(--ambient-hue-tertiary) var(--ambient-saturation-tertiary) 64% / calc(0.26 * var(--ambient-tertiary-strength))), transparent 72%),
-    linear-gradient(var(--ambient-gradient-angle), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.48) 95%), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.55) 86%));
-  --splash-surface: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.55) 90% / 0.9);
-  --splash-surface-border: hsl(var(--ambient-hue) var(--ambient-saturation) 30% / 0.16);
-  --splash-text-primary: #111214;
-  --splash-text-secondary: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.3) 28%);
-  --splash-text-muted: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.2) 45%);
-  --splash-accent-primary: #111214;
-  --splash-dock-shadow: 0 12px 28px hsl(var(--ambient-hue) var(--ambient-saturation) 36% / 0.16);
-  --splash-dock-gradient:
-    radial-gradient(115% 150% at var(--ambient-primary-x) var(--ambient-primary-y), hsl(var(--ambient-hue) var(--ambient-saturation) 60% / 0.42), transparent 72%),
-    radial-gradient(72% 90% at var(--ambient-tertiary-x) var(--ambient-tertiary-y), hsl(var(--ambient-hue-tertiary) var(--ambient-saturation-tertiary) 62% / calc(0.24 * var(--ambient-tertiary-strength))), transparent 72%),
-    linear-gradient(var(--ambient-gradient-angle), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.48) 94% / 0.92), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.55) 85% / 0.9));
+:root.dynamic-theme {
+  --paper: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * .55) 91%);
+}
+:root.dark.dynamic-theme {
+  --paper: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * .38) 11%);
+}
+:root.custom-theme {
+  --primary: var(--custom-theme-color);
+  --secondary: var(--custom-theme-color);
+  --tertiary: var(--custom-theme-color);
 }
 
-/* ========================================================
-   4. Dynamic Theme (Dark): 100% Exact Match with theme.css
-======================================================== */
-html.dark.dynamic-theme {
-  --splash-bg: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.38) 11%);
-  --splash-bg-gradient:
-    radial-gradient(90% 100% at var(--ambient-primary-x) var(--ambient-primary-y), hsl(var(--ambient-hue) var(--ambient-saturation) 46% / 0.48), transparent 68%),
-    radial-gradient(85% 90% at var(--ambient-secondary-x) var(--ambient-secondary-y), hsl(var(--ambient-hue-secondary) var(--ambient-saturation-secondary) 42% / calc(0.32 * var(--ambient-secondary-strength))), transparent 70%),
-    radial-gradient(72% 78% at var(--ambient-tertiary-x) var(--ambient-tertiary-y), hsl(var(--ambient-hue-tertiary) var(--ambient-saturation-tertiary) 44% / calc(0.20 * var(--ambient-tertiary-strength))), transparent 72%),
-    linear-gradient(var(--ambient-gradient-angle), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.38) 17%), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.30) 8%));
-  --splash-surface: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.38) 15% / 0.9);
-  --splash-surface-border: hsl(var(--ambient-hue) var(--ambient-saturation) 70% / 0.18);
-  --splash-text-primary: #f1f3f5;
-  --splash-text-secondary: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.2) 75%);
-  --splash-text-muted: hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.15) 55%);
-  --splash-accent-primary: #ffffff;
-  --splash-dock-shadow: 0 16px 40px hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.4) 6% / 0.65);
-  --splash-dock-gradient:
-    radial-gradient(115% 150% at var(--ambient-primary-x) var(--ambient-primary-y), hsl(var(--ambient-hue) var(--ambient-saturation) 46% / 0.38), transparent 72%),
-    radial-gradient(72% 90% at var(--ambient-tertiary-x) var(--ambient-tertiary-y), hsl(var(--ambient-hue-tertiary) var(--ambient-saturation-tertiary) 42% / calc(0.20 * var(--ambient-tertiary-strength))), transparent 72%),
-    linear-gradient(var(--ambient-gradient-angle), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.38) 19% / 0.92), hsl(var(--ambient-hue) calc(var(--ambient-saturation) * 0.30) 11% / 0.92));
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-html,
 body {
-  width: 100%;
-  height: 100%;
-  min-width: 720px;
-  min-height: 480px;
+  margin: 0;
   overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
   user-select: none;
-  background-color: var(--splash-bg);
-  color: var(--splash-text-primary);
-  font-family: var(--font-ui);
-  -webkit-font-smoothing: antialiased;
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
 }
 
-/* 整体容器 */
-.splash-shell {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-/* 背景环境层：动态自适应渐变与工程蓝图网格 */
-.splash-bg {
+.sleeve, .wash, .paper {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 1;
 }
+.wash {
+  background:
+    radial-gradient(ellipse at 65% 44%, var(--tide), transparent 55%),
+    radial-gradient(ellipse at var(--ambient-primary-x, 12%) var(--ambient-primary-y, 8%), var(--primary), transparent 61%),
+    radial-gradient(ellipse at var(--ambient-secondary-x, 92%) var(--ambient-secondary-y, 96%), color-mix(in srgb, var(--secondary) calc(68% * var(--ambient-secondary-strength, 1)), transparent), transparent 58%),
+    radial-gradient(ellipse at var(--ambient-tertiary-x, 52%) var(--ambient-tertiary-y, 54%), color-mix(in srgb, var(--tertiary) calc(50% * var(--ambient-tertiary-strength, 1)), transparent), transparent 73%);
+  opacity: .21;
+}
+.paper { opacity: .15; }
 
-.bg-gradient {
+/* Keep each layer in one 1200×750 coordinate system even in the scaled settings preview. */
+.composition {
   position: absolute;
   inset: 0;
-  background: var(--splash-bg-gradient);
+  margin: auto;
+  width: min(100vw, 160vh);
+  height: min(62.5vw, 100vh);
+  container-type: inline-size;
 }
-
-.bg-grid {
+.score, .flock {
   position: absolute;
   inset: 0;
-  background-size: 32px 32px;
-  background-image:
-    linear-gradient(to right, var(--splash-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--splash-grid-line) 1px, transparent 1px);
-  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.85) 30%, transparent 90%);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.85) 30%, transparent 90%);
-}
-
-.bg-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 40%, transparent 60%, rgba(0, 0, 0, 0.08) 100%);
-}
-
-/* ========================================================
-   顶部品牌栏：绝对匹配 App.vue 中的 .globalWidget 坐标与规范
-   App.vue: position: absolute; top: 22px; left: 45px;
-======================================================== */
-.splash-header {
-  position: absolute;
-  top: 22px;
-  left: 45px;
-  right: 45px;
-  height: 38px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  z-index: 20;
-  transition: opacity 0.4s ease, transform 0.4s ease;
-}
-
-.header-brand {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.brand-logo {
-  font-family: var(--font-logo);
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.5px;
-  color: var(--splash-text-primary);
-}
-
-/* 顶部微型跳动频谱条 */
-.header-visualizer {
-  display: inline-flex;
-  align-items: center;
-  gap: 2.5px;
-  height: 18px;
-  padding: 0 4px;
-}
-
-.v-bar {
-  width: 2.5px;
-  height: 14px;
-  border-radius: 1px;
-  background-color: var(--splash-text-primary);
-  transform-origin: center bottom;
-  animation: visualizer-bounce 1.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
-}
-
-.v1 { animation-duration: 0.9s; animation-delay: -0.2s; }
-.v2 { animation-duration: 1.4s; animation-delay: -0.6s; }
-.v3 { animation-duration: 0.8s; animation-delay: -0.1s; }
-.v4 { animation-duration: 1.1s; animation-delay: -0.4s; }
-.v5 { animation-duration: 1.5s; animation-delay: -0.8s; }
-.v6 { animation-duration: 0.7s; animation-delay: -0.3s; }
-.v7 { animation-duration: 1.3s; animation-delay: -0.5s; }
-.v8 { animation-duration: 1.0s; animation-delay: -0.7s; }
-
-@keyframes visualizer-bounce {
-  0% { transform: scaleY(0.2); opacity: 0.35; }
-  50% { transform: scaleY(0.9); opacity: 0.95; }
-  100% { transform: scaleY(0.35); opacity: 0.55; }
-}
-
-/* 直角括号搜索标签：1:1 呼应主界面的 [ SEARCH ] 按钮 */
-.header-search-tag {
-  position: relative;
-  height: 22px;
-  padding: 0 12px;
-  margin-left: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-}
-
-.tag-text {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.6px;
-  color: var(--splash-text-primary);
-}
-
-.tag-corner {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-color: var(--splash-text-primary);
-}
-
-.c-tl { top: 0; left: 0; border-top: 1.5px solid; border-left: 1.5px solid; }
-.c-tr { top: 0; right: 0; border-top: 1.5px solid; border-right: 1.5px solid; }
-.c-bl { bottom: 0; left: 0; border-bottom: 1.5px solid; border-left: 1.5px solid; }
-.c-br { bottom: 0; right: 0; border-bottom: 1.5px solid; border-right: 1.5px solid; }
-
-/* 顶部右侧系统信息 */
-.header-meta {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.system-tag {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--splash-text-muted);
-}
-
-.sys-code {
-  letter-spacing: 0.8px;
-}
-
-.sys-divider {
-  opacity: 0.35;
-}
-
-.sys-phase {
-  color: var(--splash-text-primary);
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.window-decor {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  opacity: 0.4;
-}
-
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: var(--splash-text-primary);
-}
-
-/* ========================================================
-   中央舞台：呼应首页「BREAKING NEWS」与「每日推荐」的工业排版
-======================================================== */
-.splash-stage {
-  flex: 1;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 10;
-  padding: 40px 0 60px;
-}
-
-/* 顶部技术缎带（呼应首页 BREAKING NEWS 黑色标牌与细导线，宽度 680px 对齐底部 Dock） */
-.stage-ribbon-top {
-  position: absolute;
-  top: 15%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(680px, calc(100vw - 80px));
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  opacity: 0.9;
-}
-
-.ribbon-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: var(--splash-accent-primary);
-  color: var(--splash-bg);
-  padding: 2.5px 8px;
-  border-radius: 1px;
-  white-space: nowrap;
-}
-
-html.dark .ribbon-badge {
-  background-color: #fafafa;
-  color: #111214;
-}
-
-.badge-en {
-  font-family: "Geometos", "Bender-Bold", sans-serif;
-  font-size: 9px;
-  letter-spacing: 0.8px;
-}
-
-.badge-sep {
-  opacity: 0.4;
-  font-size: 9px;
-}
-
-.badge-cn {
-  font-family: "SourceHanSansCN-Bold", sans-serif;
-  font-size: 9px;
-  letter-spacing: 0.5px;
-}
-
-.ribbon-line {
-  flex: 1;
-  height: 1px;
-  background-color: var(--splash-surface-border);
-}
-
-.ribbon-reticle {
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--splash-text-primary);
-  position: relative;
-  flex-shrink: 0;
-}
-
-.ribbon-reticle::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 1px;
-  height: 1px;
-  background-color: var(--splash-text-primary);
-}
-
-/* 核心黑胶声学共振仪（呼应「每日推荐」与「黑胶/唱片」声学母核） */
-.stage-resonator {
-  position: relative;
-  width: 310px;
-  height: 310px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s ease;
-}
-
-/* 4 个工业折角括号 */
-.res-corner {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-color: var(--splash-text-primary);
-}
-
-.br-tl { top: -14px; left: -14px; border-top: 2px solid; border-left: 2px solid; }
-.br-tr { top: -14px; right: -14px; border-top: 2px solid; border-right: 2px solid; }
-.br-bl { bottom: -14px; left: -14px; border-bottom: 2px solid; border-left: 2px solid; }
-.br-br { bottom: -14px; right: -14px; border-bottom: 2px solid; border-right: 2px solid; }
-
-/* 中心柔和漫射光晕 */
-.resonator-glow {
-  position: absolute;
-  width: 250px;
-  height: 250px;
-  border-radius: 50%;
-  background: var(--splash-surface);
-  filter: blur(40px);
-  animation: glow-pulse 3.6s ease-in-out infinite alternate;
-}
-
-@keyframes glow-pulse {
-  0% { transform: scale(0.9); opacity: 0.18; }
-  100% { transform: scale(1.15); opacity: 0.35; }
-}
-
-/* 外层精密刻度罗盘环 */
-.ring-outer {
-  position: absolute;
-  width: 310px;
-  height: 310px;
-}
-
-.ring-svg {
-  width: 100%;
-  height: 100%;
-}
-
-.ring-base {
-  fill: none;
-  stroke: var(--splash-surface-border);
-  stroke-width: 1px;
-}
-
-.ring-arc {
-  fill: none;
-  stroke-linecap: round;
-}
-
-.ring-arc-1 {
-  stroke: var(--splash-text-primary);
-  stroke-width: 1.5px;
-  stroke-dasharray: 85 280;
-  animation: ring-rotate-cw 14s linear infinite;
-  transform-origin: 160px 160px;
-}
-
-.ring-arc-2 {
-  stroke: var(--splash-text-muted);
-  stroke-width: 1.5px;
-  stroke-dasharray: 45 400;
-  animation: ring-rotate-ccw 10s linear infinite;
-  transform-origin: 160px 160px;
-}
-
-.ring-ticks line {
-  stroke: var(--splash-text-primary);
-  stroke-width: 1.5px;
-  opacity: 0.6;
-}
-
-.tick-label {
-  font-family: var(--font-mono);
-  font-size: 7.5px;
-  fill: var(--splash-text-muted);
-  letter-spacing: 0.5px;
-}
-
-@keyframes ring-rotate-cw {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes ring-rotate-ccw {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
-}
-
-/* 旋转声学扫描射线 */
-.orbit-scan {
-  position: absolute;
-  inset: 18px;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    transparent 0deg,
-    transparent 280deg,
-    rgba(255, 255, 255, 0.08) 330deg,
-    rgba(255, 255, 255, 0.28) 360deg
-  );
-  animation: radar-sweep 4.5s linear infinite;
-}
-
-@keyframes radar-sweep {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* 中层：辐射声波柱列冠 */
-.ring-mid {
-  position: absolute;
-  width: 228px;
-  height: 228px;
-  border-radius: 50%;
-  border: 1px dashed var(--splash-surface-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: mid-spin 32s linear infinite;
-}
-
-@keyframes mid-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.waveform-crown {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.crown-bar {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 2px;
-  height: 12px;
-  background-color: var(--splash-text-primary);
-  border-radius: 1px;
-  transform-origin: center 104px;
-  opacity: 0.5;
-  animation: crown-pulse 1.8s ease-in-out infinite alternate;
-}
-
-.b1  { transform: translate(-50%, -50%) rotate(0deg); animation-delay: -0.1s; }
-.b2  { transform: translate(-50%, -50%) rotate(22.5deg); animation-delay: -0.3s; }
-.b3  { transform: translate(-50%, -50%) rotate(45deg); animation-delay: -0.5s; }
-.b4  { transform: translate(-50%, -50%) rotate(67.5deg); animation-delay: -0.7s; }
-.b5  { transform: translate(-50%, -50%) rotate(90deg); animation-delay: -0.9s; }
-.b6  { transform: translate(-50%, -50%) rotate(112.5deg); animation-delay: -0.3s; }
-.b7  { transform: translate(-50%, -50%) rotate(135deg); animation-delay: -0.5s; }
-.b8  { transform: translate(-50%, -50%) rotate(157.5deg); animation-delay: -0.7s; }
-.b9  { transform: translate(-50%, -50%) rotate(180deg); animation-delay: -0.2s; }
-.b10 { transform: translate(-50%, -50%) rotate(202.5deg); animation-delay: -0.4s; }
-.b11 { transform: translate(-50%, -50%) rotate(225deg); animation-delay: -0.6s; }
-.b12 { transform: translate(-50%, -50%) rotate(247.5deg); animation-delay: -0.8s; }
-.b13 { transform: translate(-50%, -50%) rotate(270deg); animation-delay: -1.0s; }
-.b14 { transform: translate(-50%, -50%) rotate(292.5deg); animation-delay: -1.2s; }
-.b15 { transform: translate(-50%, -50%) rotate(315deg); animation-delay: -1.4s; }
-.b16 { transform: translate(-50%, -50%) rotate(337.5deg); animation-delay: -1.6s; }
-
-@keyframes crown-pulse {
-  0% { height: 6px; opacity: 0.25; }
-  100% { height: 16px; opacity: 0.9; }
-}
-
-/* 内核黑胶唱片舱室：带有微同心音轨与塞壬声学标识 */
-.orbit-chamber {
-  position: relative;
-  width: 168px;
-  height: 168px;
-  border-radius: 50%;
-  background: var(--splash-surface);
-  border: 1.5px solid var(--splash-text-primary);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
-}
-
-.vinyl-groove {
-  position: absolute;
-  border-radius: 50%;
-  border: 1px dashed var(--splash-surface-border);
-  pointer-events: none;
-}
-
-.g1 { width: 144px; height: 144px; }
-.g2 { width: 122px; height: 122px; }
-
-.chamber-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  z-index: 2;
-}
-
-.chamber-kicker {
-  font-family: "Geometos", "Bender-Bold", sans-serif;
-  font-size: 7.5px;
-  letter-spacing: 1.2px;
-  color: var(--splash-text-muted);
-  margin-bottom: 5px;
-}
-
-.chamber-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.chamber-logo {
-  width: 15px;
-  height: 15px;
-  color: var(--splash-text-primary);
-}
-
-.chamber-title {
-  font-family: "Geometos", "Bender-Bold", sans-serif;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: var(--splash-text-primary);
-}
-
-.chamber-sub {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-mono);
-  font-size: 8px;
-  color: var(--splash-text-secondary);
-}
-
-.sub-dot {
-  opacity: 0.4;
-}
-
-.chamber-date {
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 8px;
-  letter-spacing: 1px;
-  color: var(--splash-text-muted);
-}
-
-/* 核心四周的技术数据角标 */
-.hud-labels {
-  position: absolute;
-  inset: -14px;
-  pointer-events: none;
-}
-
-.hud-tag {
-  position: absolute;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--splash-text-muted);
-  letter-spacing: 0.8px;
-  white-space: nowrap;
-}
-
-.hud-tl { top: -28px; left: 0; }
-.hud-tr { top: -28px; right: 0; text-align: right; }
-.hud-bl { bottom: -28px; left: 0; }
-.hud-br { bottom: -28px; right: 0; text-align: right; }
-
-/* 底部技术缎带（呼应首页 RECOMMENDED SONG LIST 黑色标牌与细导线，宽度 680px 对齐底部 Dock） */
-.stage-ribbon-bottom {
-  position: absolute;
-  bottom: 18%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(680px, calc(100vw - 80px));
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  opacity: 0.9;
-}
-
-.ribbon-badge-bottom {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: var(--splash-accent-primary);
-  color: var(--splash-bg);
-  padding: 2.5px 8px;
-  border-radius: 1px;
-  white-space: nowrap;
-}
-
-html.dark .ribbon-badge-bottom {
-  background-color: #fafafa;
-  color: #111214;
-}
-
-.ribbon-line-bottom {
-  flex: 1;
-  height: 1px;
-  background-color: var(--splash-surface-border);
-}
-
-/* ========================================================
-   底部状态坞：完美对齐 App.vue 中的 .musicWidget
-   App.vue: width: 680px; height: 65px; left: 50%; bottom: 35px;
-======================================================== */
-.splash-dock {
-  position: fixed;
-  left: 50%;
-  bottom: 35px;
-  width: min(680px, calc(100vw - 80px));
-  height: 65px;
-  transform: translate3d(-50%, 0, 0);
-  background-color: var(--splash-surface);
-  background-image: var(--splash-dock-gradient, none);
-  box-shadow: var(--splash-dock-shadow);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-radius: 4px;
-  border: 1px solid var(--splash-surface-border);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  z-index: 30;
   overflow: visible;
-  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.score {
+  stroke: var(--accent);
+  stroke-width: .72;
+  opacity: .35;
+  mask-image: linear-gradient(-39deg, transparent 9%, black 39% 74%, transparent);
 }
 
-/* 坞右上角琥珀金指示点（完全对齐首页播放坞右上角的 amber dot） */
-.dock-amber-dot {
+h1 {
   position: absolute;
-  top: 7px;
-  right: 9px;
-  width: 5px;
-  height: 5px;
+  left: 7%;
+  top: 33.5%;
+  margin: 0;
+  font: 400 8.9cqw/.96 'Times New Roman', 'Songti SC', serif;
+  letter-spacing: -.064em;
+}
+h1 span, h1 em { display: block; }
+h1 em {
+  margin-left: .88em;
+  color: var(--accent);
+  font-size: 1.07em;
+  line-height: 1.1;
+}
+
+.turntable {
+  position: absolute;
+  left: 65.833%;
+  top: 47.067%;
+  width: 43.333%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+.turntable::before, .turntable::after {
+  position: absolute;
+  content: '';
+  inset: -4.3%;
+  border: 1px solid var(--accent);
   border-radius: 50%;
-  background-color: var(--splash-accent-amber);
-  box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
+  opacity: .33;
 }
-
-/* 贴合在 dock 顶部的极细高精度进度轨 (与 MusicWidget progress 完全一致) */
-.dock-progress-track {
-  position: absolute;
-  top: -2px;
-  left: 0;
-  width: 100%;
-  height: 2.5px;
-  background-color: var(--splash-track-bg);
-  border-radius: 2px 2px 0 0;
-  overflow: hidden;
-}
-
-.dock-progress-bar {
-  width: 8%;
-  height: 100%;
-  background: var(--splash-text-primary);
-  transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.3);
-}
-
-/* dock 主体结构 (左右布局呼应 MusicWidget) */
-.dock-main {
-  width: 100%;
-  height: 100%;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-/* 左侧 45x45 类似专辑封面的科技透镜 */
-.dock-cover {
-  width: 45px;
-  height: 45px;
-  flex-shrink: 0;
-  background: rgba(0, 0, 0, 0.05);
-  border: 1px solid var(--splash-surface-border);
-  border-radius: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-}
-
-.cover-lens {
-  position: relative;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.disc-ring {
-  position: absolute;
-  border-radius: 50%;
-  border: 1px solid var(--splash-text-primary);
-}
-
-.r1 {
-  width: 26px;
-  height: 26px;
-  opacity: 0.35;
+.turntable::after {
+  inset: -7%;
   border-style: dashed;
-  animation: ring-rotate-cw 8s linear infinite;
+  opacity: .18;
 }
-
-.r2 {
-  width: 16px;
-  height: 16px;
-  opacity: 0.7;
-}
-
-.disc-dot {
-  width: 4px;
-  height: 4px;
+.plate, .print, .grooves, .gloss, .label {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
-  background-color: var(--splash-text-primary);
+}
+.plate {
+  background: var(--silhouette);
+  box-shadow:
+    0 0 0 1px #fff9,
+    0 1.3cqw 2.3cqw -1cqw color-mix(in srgb, var(--deep) 33%, transparent),
+    0 3.7cqw 5cqw -2cqw color-mix(in srgb, var(--primary) 42%, transparent);
+}
+.print {
+  overflow: hidden;
+  background: var(--deep);
+  border: .45cqw solid var(--deep);
+}
+.landscape { width: 100%; }
+.grooves {
+  background:
+    radial-gradient(closest-side, transparent 73%, #07273221 90%, #0b243199 99%, transparent 99.5%),
+    repeating-radial-gradient(closest-side, #041f332b, transparent .64%, #ffffff30 .98%, transparent 1.58%);
+  box-shadow: inset 0 0 0 .18cqw #ffffff73, inset 0 0 0 .6cqw #071a2b24;
+}
+.gloss {
+  background: conic-gradient(from 34deg, transparent, #ffffff24 22deg, transparent 28deg 91deg, #fff4 118deg, transparent 141deg 190deg, #ffffff45 210deg, transparent 221deg 274deg, #fff5 297deg, #fff2 301deg, transparent 319deg);
+}
+.label {
+  margin: auto;
+  width: 29%;
+  color: var(--deep);
+  background: #fcf9ee;
+  font: 600 14px Arial, sans-serif;
+  letter-spacing: 2.6px;
+  text-anchor: middle;
+  box-shadow: 0 0 0 .23cqw #071f308c, 0 0 0 1.6cqw #071f306b, 0 0 0 1.7cqw #fcfbef85;
 }
 
-/* 中间状态文本与次要遥测数据 */
-.dock-info {
+.pulse, .glint {
+  position: absolute;
+  opacity: 0;
+}
+.pulse {
+  inset: -21%;
+  background: radial-gradient(closest-side, var(--mist) 16%, var(--foam) 35%, color-mix(in srgb, var(--tide) 57%, transparent) 62%, transparent);
+}
+.glint {
+  inset: 0 -37%;
+  background: radial-gradient(closest-side, white 3%, var(--foam) 10%, transparent 78%);
+  rotate: -35deg;
+}
+
+footer {
+  position: absolute;
+  bottom: 6.4vh;
+  inset-inline: 7vw;
+  display: flex;
+  align-items: center;
+  gap: 2em;
+  font-size: clamp(12px, 1.12vw, 18px);
+  letter-spacing: .08em;
+}
+[data-status] {
+  width: 13em;
+  max-width: 46%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track {
   flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+[data-progress-bar] {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.progress {
+  min-width: 3.6em;
+  text-align: right;
+  font: 500 1.12em Consolas, monospace;
 }
 
-.status-primary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* Drift, expose the print under the light, then let the remaining movement settle. */
+@media (prefers-reduced-motion: no-preference) {
+  .warming .sleeve, .warming .sleeve * { animation-play-state: paused; }
+  .sleeve { animation: appear 340ms ease-out backwards; }
+  .score { animation: drift 2400ms var(--coast) backwards; }
+  .turntable { animation: lower 1650ms var(--coast) backwards; }
+  .far { animation: flight 2150ms 100ms var(--coast) backwards; }
+  .near { animation: flight 1670ms 520ms var(--coast) backwards; }
+  h1 span { animation: type-in 900ms 110ms var(--coast) backwards; }
+  h1 em { animation: type-in 960ms 255ms var(--coast) backwards; }
+  footer { animation: appear 420ms 250ms ease-out backwards; }
+  [data-progress-bar] { transition: transform 400ms var(--coast); }
+  .pulse { animation: expose 930ms 540ms ease-in-out; }
+  .glint { animation: streak 750ms 650ms ease-in-out; }
+  .print { animation: appear 340ms 805ms ease-in-out backwards; }
+  .landscape { animation: focus 1380ms 765ms var(--coast) backwards; transform-origin: center; }
+  .label { animation: turn 1980ms var(--coast) backwards, spin 40s 1980ms linear infinite; }
+  .gloss { animation: spin 22s linear infinite; }
+  .grooves { animation: appear 520ms 800ms ease-out backwards; }
 }
 
-.status-text {
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--splash-text-primary);
-  letter-spacing: 0.2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Keep the artwork paintable on the first frame, before movement starts. */
+@keyframes appear { from { opacity: .025; } }
+@keyframes lower { from { transform: translate(2%, 2.5%) scale(.89); } }
+@keyframes drift { from { transform: translate(-7%, 4%) rotate(-6deg); opacity: .025; } }
+@keyframes type-in { from { transform: translate(-.38em, .18em); opacity: .025; } }
+@keyframes flight { from { transform: translate(-9%, 6%); opacity: .025; } }
+@keyframes expose {
+  from { transform: scale(.47); opacity: 0; }
+  39% { transform: scale(1); opacity: .91; }
+  to { transform: scale(1.36); opacity: 0; }
 }
-
-.status-badge {
-  font-family: var(--font-title);
-  font-size: 9px;
-  font-weight: 700;
-  padding: 1px 6px;
-  background-color: var(--splash-accent-primary);
-  color: var(--splash-bg);
-  border-radius: 2px;
-  letter-spacing: 0.5px;
+@keyframes streak {
+  from { transform: translateY(28%) scale(.2, .04); opacity: 0; }
+  36% { transform: translateY(0) scale(1.28, .26); opacity: .94; }
+  to { transform: translateY(-47%) scale(1.4, .07); opacity: 0; }
 }
-
-html.dark .status-badge {
-  background-color: #fafafa;
-  color: #111214;
-}
-
-.status-secondary {
-  overflow: hidden;
-}
-
-.telemetry-text {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--splash-text-muted);
-  letter-spacing: 0.6px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  display: block;
-}
-
-/* 右侧数字百分比（对应主界面控制器区域） */
-.dock-meta {
-  display: flex;
-  align-items: center;
-  padding-right: 6px;
-  flex-shrink: 0;
-}
-
-.progress-counter {
-  display: flex;
-  align-items: baseline;
-  gap: 1px;
-}
-
-.progress-val {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--splash-text-primary);
-  letter-spacing: -0.5px;
-}
-
-.progress-sym {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--splash-text-muted);
-}
-
-/* ========================================================
-   平滑离场动画 (.is-leaving)
-======================================================== */
-.is-leaving .stage-resonator {
-  transform: scale(1.08);
-  opacity: 0;
-  filter: blur(4px);
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease, filter 0.24s ease;
-}
-
-.is-leaving .stage-ribbon-top,
-.is-leaving .stage-ribbon-bottom {
-  opacity: 0;
-  transform: scaleX(0.92);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.is-leaving .splash-bg {
-  opacity: 0.9;
-  transition: opacity 0.25s ease;
-}
-
-.is-leaving .dock-progress-bar {
-  width: 100% !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+@keyframes focus { from { transform: scale(1.15); } }
+@keyframes turn { from { transform: rotate(-62deg); } }
+@keyframes spin { to { transform: rotate(1turn); } }

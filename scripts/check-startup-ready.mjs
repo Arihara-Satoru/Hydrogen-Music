@@ -46,4 +46,30 @@ assert.equal(shows, 0, 'Ignore other renderer windows')
 listener({ sender })
 assert.equal(shows, 1, 'Only the main renderer can release startup')
 assert.ok(background.includes('}, 30000);'), 'Keep a bounded startup fallback')
+
+const splash = readFileSync(new URL('../splash.js', import.meta.url), 'utf8')
+const progress = { style: {}, appendChild() {} }
+const motion = { matches: false }
+const window = { location: { search: '' }, matchMedia: () => motion, addEventListener() {} }
+let reveal
+const pulseEnd = new Promise(resolve => { reveal = resolve })
+const pulse = { getAnimations: () => [{ finished: pulseEnd }] }
+const document = {
+  querySelector: selector => selector === '.pulse' ? pulse : progress,
+  createElementNS: () => ({ setAttribute() {} }),
+}
+vm.runInNewContext(splash, { document, window, URLSearchParams })
+window.setSplashStatus('Loading', 82)
+window.setSplashStatus('Stale', 38)
+assert.equal(progress.style.transform, 'scaleX(0.82)')
+const transition = window.finishSplash()
+assert.equal(window.finishSplash(), transition, 'Finish only once')
+assert.equal(await Promise.race([transition, 'waiting']), 'waiting', 'Let the light pass before revealing the app')
+reveal()
+assert.equal(await transition, 'reveal')
+window.setSplashStatus('Late', 90)
+assert.equal(progress.style.transform, 'scaleX(1)')
+motion.matches = true
+vm.runInNewContext(splash, { document, window, URLSearchParams })
+assert.equal(await window.finishSplash(), undefined, 'No handoff animation in reduced motion')
 console.log('Startup readiness checks passed')

@@ -1,11 +1,3 @@
-const SPLASH_PHASES = Object.freeze([
-  { threshold: 0, label: "准备", telemetry: "LOADING CORE KERNEL & SOUND DRIVERS..." },
-  { threshold: 30, label: "数据", telemetry: "SCANNING LOCAL ARCHIVE & CACHED TRACKS..." },
-  { threshold: 52, label: "服务", telemetry: "CONNECTING MONSTER SIREN AUDIO PIPELINE..." },
-  { threshold: 80, label: "界面", telemetry: "COMPOSING STAGE LAYOUT & GRAPHICS ACCELERATION..." },
-  { threshold: 100, label: "就绪", telemetry: "AUDIO ENGINE READY // LAUNCHING MAIN STAGE" },
-]);
-
 function normalizeProgress(value, fallback = 8) {
   const numeric = Number(value);
   return Number.isFinite(numeric)
@@ -13,20 +5,48 @@ function normalizeProgress(value, fallback = 8) {
     : fallback;
 }
 
-function stageIndexForProgress(progress) {
-  const value = normalizeProgress(progress, 0);
-  return SPLASH_PHASES.reduce(
-    (active, phase, index) => (value >= phase.threshold ? index : active),
-    0,
-  );
-}
+// Draw once. CSS composites the moving layers, including on slow startups.
+function illustrateSleeve() {
+  function path(group, d, fill) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    line.setAttribute("d", d);
+    if (fill) line.setAttribute("fill", fill);
+    group.appendChild(line);
+  }
 
-if (typeof module !== "undefined" && module.exports) {
-  module.exports = {
-    SPLASH_PHASES,
-    normalizeProgress,
-    stageIndexForProgress,
-  };
+  const score = document.querySelector("[data-score]");
+  for (let i = 0; i < 16; i++) {
+    path(score, `M-400 ${215 + 8 * i} C235 ${-12 + 5 * i} 420 ${167 + 17 * i} 738 443 S1190 ${533 - 13 * i} 1600 323`);
+    path(score, `M-400 615 C206 ${540 + i * 17} 382 ${737 - i * 16} 710 455 S1050 ${-8 + i * 15} 1600 164`);
+  }
+
+  // A fixed seed keeps the skyline identical between the preview and the app.
+  let seed = 16;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const horizon = document.querySelector("[data-horizon]");
+  const ranges = [
+    ["var(--tide)", [226, 181, 224, 208, 256, 211, 244, 277, 238, 286, 244, 194, 219]],
+    ["var(--ocean)", [171, 227, 251, 238, 293, 274, 299, 288, 312, 297, 268, 256, 204]],
+    ["var(--deep)", [202, 261, 267, 299, 285, 322, 311, 331, 325, 314, 287, 303, 250]],
+  ];
+  for (const [color, ridge] of ranges) {
+    let d = `M0 342 L0 ${ridge[0]}`;
+    for (let x = 1; x < 600; x++) {
+      const i = Math.floor(x / 50);
+      const elevation = ridge[i] + (ridge[i + 1] - ridge[i]) * (x % 50) / 50;
+      const noise = 5 * Math.sin(x / 7) + 2 * Math.cos(x / 2) + random() * 5;
+      d += `L${x} ${Math.round(elevation + noise)}`;
+    }
+    path(horizon, `${d}L600 342Z`, color);
+  }
+  const reflections = document.querySelector("[data-reflections]");
+  let water = "";
+  for (let i = 0; i < 145; i++) {
+    const y = Math.round(random() * 190);
+    const x = Math.round(410 + (random() - .5) * (100 + y));
+    water += `M${x} ${344 + y}h${Math.ceil(random() * 42)}l-19 1Z`;
+  }
+  path(reflections, water, "#fffbe8a6");
 }
 
 if (typeof document !== "undefined") {
@@ -85,34 +105,18 @@ if (typeof document !== "undefined") {
   const progressBar = document.querySelector("[data-progress-bar]");
   const progressNumber = document.querySelector("[data-progress-number]");
   const statusElement = document.querySelector("[data-status]");
-  const telemetryElement = document.querySelector("[data-telemetry]");
-  const currentPhaseElement = document.querySelector("[data-current-phase]");
-
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let currentProgress = normalizeProgress(params.get("progress"), 8);
+  let currentProgress = normalizeProgress(params.get("progress") ?? 8);
   let finishPromise = null;
 
   function renderProgress(progress) {
     currentProgress = normalizeProgress(progress, currentProgress);
-    const activeIndex = stageIndexForProgress(currentProgress);
-    const phaseInfo = SPLASH_PHASES[activeIndex];
-    const formatted = String(currentProgress).padStart(2, "0");
-
-    if (progressBar) {
-      progressBar.style.width = `${currentProgress}%`;
-    }
-    if (progressNumber) {
-      progressNumber.textContent = formatted;
-    }
-    if (currentPhaseElement && phaseInfo) {
-      currentPhaseElement.textContent = phaseInfo.label;
-    }
-    if (telemetryElement && phaseInfo && !telemetryElement.dataset.custom) {
-      telemetryElement.textContent = phaseInfo.telemetry;
-    }
+    progressBar.style.transform = `scaleX(${currentProgress / 100})`;
+    progressNumber.textContent = String(currentProgress).padStart(2, "0");
   }
 
   window.setSplashStatus = (status, progress) => {
+    if (finishPromise || Number(progress) < currentProgress) return;
     if (typeof status === "string" && status.trim()) {
       const clean = status.trim().replace(/^["']|["']$/g, "").slice(0, 80);
       if (statusElement) {
@@ -124,16 +128,33 @@ if (typeof document !== "undefined") {
     }
   };
 
+  // Don't let the cold renderer spend the opening beats rasterizing the first frame.
+  if (!reduceMotion.matches && window.PerformanceObserver?.supportedEntryTypes.includes("paint")) {
+    root.classList.add("warming");
+    const observer = new PerformanceObserver((list) => {
+      if (list.getEntriesByName("first-contentful-paint").length) start();
+    });
+    const fallback = window.setTimeout(start, 800);
+    function start() {
+      observer.disconnect();
+      window.clearTimeout(fallback);
+      root.classList.remove("warming");
+    }
+    observer.observe({ type: "paint", buffered: true });
+  }
+
+  async function finishExposure() {
+    if (reduceMotion.matches) return;
+    // The one-shot light has already finished on slow launches.
+    const [pulse] = document.querySelector(".pulse").getAnimations();
+    if (pulse) await pulse.finished.catch(() => {});
+    if (!reduceMotion.matches) return "reveal";
+  }
+
   window.finishSplash = () => {
     if (finishPromise) return finishPromise;
-    renderProgress(100);
-    if (statusElement) statusElement.textContent = "准备就绪";
-    if (telemetryElement) telemetryElement.textContent = "LAUNCHING MAIN STAGE...";
-    root.classList.add("is-leaving");
-
-    finishPromise = new Promise((resolve) => {
-      window.setTimeout(resolve, reduceMotion.matches ? 0 : 200);
-    });
+    window.setSplashStatus("准备就绪", 100);
+    finishPromise = finishExposure();
     return finishPromise;
   };
 
@@ -153,7 +174,5 @@ if (typeof document !== "undefined") {
     window.setSplashStatus(initialStatus, currentProgress);
   }
 
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => root.classList.add("is-ready"));
-  });
+  illustrateSleeve();
 }

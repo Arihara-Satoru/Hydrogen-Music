@@ -22,7 +22,7 @@ const THEME_OPTIONS = [
     code: "DYNAMIC",
     color: "#18d1ff",
     badge: "自适应光影",
-    desc: "跟随当前播放歌曲封面色彩与深浅模式，动态衍生环境光晕与声学共振频谱动效。",
+    desc: "微光掠过唱片，山水从纹路间显现。画面跟随歌曲封面配色与深浅模式。",
   },
   {
     key: "ark",
@@ -93,6 +93,7 @@ const isCurrentlyApplied = computed(() => {
 function getDynamicSplashParams() {
   const root = document.documentElement;
   const isDark = root.classList.contains("dark");
+  if (!root.classList.contains("dynamic-theme")) return `dark=${isDark ? 1 : 0}`;
   const style = getComputedStyle(root);
   const rawHue = parseFloat(style.getPropertyValue("--ambient-hue"));
   const rawSat = parseFloat(style.getPropertyValue("--ambient-saturation"));

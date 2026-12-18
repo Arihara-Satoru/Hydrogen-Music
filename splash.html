@@ -4,216 +4,110 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <title>Hydrogen Music — 启动中</title>
+    <title>Hydrogen Music · 启动中</title>
     <link rel="stylesheet" href="./splash.css" />
     <script src="./splash.js" defer></script>
   </head>
   <body>
-    <div class="splash-shell">
-      <!-- Background Paper Canvas / Industrial Technical Grids -->
-      <div class="splash-bg" aria-hidden="true">
-        <div class="bg-gradient"></div>
-        <div class="bg-grid"></div>
-        <div class="bg-vignette"></div>
-      </div>
+    <main class="sleeve" aria-labelledby="title">
+      <div class="wash" aria-hidden="true"></div>
+      <div class="composition">
+        <svg class="score" viewBox="0 0 1200 750" fill="none" aria-hidden="true">
+          <g data-score></g>
+          <path d="M244 621 1029 -21M377 790 1200 118M418 686 1173 72" />
+          <circle cx="790" cy="353" r="374" />
+          <circle cx="790" cy="353" r="366" stroke-dasharray="1 8" />
+        </svg>
 
-      <!-- Top Brand Header: 1:1 Absolute Alignment with App.vue .globalWidget -->
-      <header class="splash-header">
-        <div class="header-brand">
-          <span class="brand-logo">Hydrogen</span>
-          <div class="header-visualizer" aria-hidden="true">
-            <span class="v-bar v1"></span>
-            <span class="v-bar v2"></span>
-            <span class="v-bar v3"></span>
-            <span class="v-bar v4"></span>
-            <span class="v-bar v5"></span>
-            <span class="v-bar v6"></span>
-            <span class="v-bar v7"></span>
-            <span class="v-bar v8"></span>
-          </div>
-          <!-- Corner-bracketed Search Tag (matching [ SEARCH ] in main window) -->
-          <div class="header-search-tag" aria-hidden="true">
-            <span class="tag-corner c-tl"></span>
-            <span class="tag-corner c-tr"></span>
-            <span class="tag-corner c-bl"></span>
-            <span class="tag-corner c-br"></span>
-            <span class="tag-text">SEARCH</span>
-          </div>
-        </div>
-
-        <div class="header-meta">
-          <div class="system-tag">
-            <span class="sys-code">MSR // AUDIO ENGINE</span>
-            <span class="sys-divider">/</span>
-            <span class="sys-phase">ACTIVE</span>
-          </div>
-          <div class="window-decor" aria-hidden="true">
-            <span class="dot d1"></span>
-            <span class="dot d2"></span>
-            <span class="dot d3"></span>
-          </div>
-        </div>
-      </header>
-
-      <!-- Center Stage: 680px column alignment with Home Page elements -->
-      <main class="splash-stage">
-        <!-- Top Tech Ribbon (Echoing BREAKING NEWS badge and line-with-square-dot) -->
-        <div class="stage-ribbon-top" aria-hidden="true">
-          <div class="ribbon-badge">
-            <span class="badge-en">MSR AUDIO ARCHIVE</span>
-            <span class="badge-sep">//</span>
-            <span class="badge-cn">声学工程</span>
-          </div>
-          <div class="ribbon-line"></div>
-          <div class="ribbon-reticle"></div>
-        </div>
-
-        <!-- Center Resonance Core -->
-        <div class="stage-resonator" aria-hidden="true">
-          <!-- 4 Industrial Corner Brackets (matching DAILY RECOMMENDATION card) -->
-          <div class="res-corner br-tl"></div>
-          <div class="res-corner br-tr"></div>
-          <div class="res-corner br-bl"></div>
-          <div class="res-corner br-br"></div>
-
-          <!-- Ambient Warm Glow Flare -->
-          <div class="resonator-glow"></div>
-
-          <!-- Outer Precision Dial Ring -->
-          <div class="orbit-ring ring-outer">
-            <svg class="ring-svg" viewBox="0 0 320 320">
-              <circle class="ring-base" cx="160" cy="160" r="150" />
-              <circle class="ring-arc ring-arc-1" cx="160" cy="160" r="150" />
-              <circle class="ring-arc ring-arc-2" cx="160" cy="160" r="150" />
-              <g class="ring-ticks">
-                <line x1="160" y1="4" x2="160" y2="14" />
-                <line x1="160" y1="306" x2="160" y2="316" />
-                <line x1="4" y1="160" x2="14" y2="160" />
-                <line x1="306" y1="160" x2="316" y2="160" />
-                <line x1="49" y1="49" x2="57" y2="57" />
-                <line x1="271" y1="49" x2="263" y2="57" />
-                <line x1="49" y1="271" x2="57" y2="263" />
-                <line x1="271" y1="271" x2="263" y2="263" />
+        <div class="turntable" aria-hidden="true">
+          <div class="plate">
+            <div class="print">
+              <!-- Paper-cut landscape printed on the record. The grooves catch light independently. -->
+              <svg class="landscape" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <linearGradient id="sky" x2="0.28" y2="1">
+                    <stop stop-color="var(--ocean)" />
+                    <stop offset=".26" stop-color="var(--tide)" />
+                    <stop offset=".55" stop-color="var(--foam)" />
+                    <stop offset=".6" stop-color="var(--mist)" />
+                    <stop offset="1" stop-color="var(--deep)" />
+                  </linearGradient>
+                  <radialGradient id="daylight">
+                    <stop stop-color="#ffffee" />
+                    <stop offset="1" stop-color="#fffae0" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect width="600" height="600" fill="url(#sky)" />
+                <circle cx="410" cy="178" r="151" fill="url(#daylight)" opacity=".8" />
+                <circle cx="410" cy="178" r="54" fill="#fffdee" />
+                <g data-horizon></g>
+                <g data-reflections></g>
+                <path fill="var(--deep)" d="M116 134q18 -5 27 5q4 -12 20 -15q-14 6 -19 21q-11 -11 -28 -11M170 115q8 -2 16 3q1 -6 10 -8l-10 11zM132 169q9 -2 16 3q2 -7 13 -8q-9 2 -12 11z" />
+              </svg>
+            </div>
+            <div class="grooves"></div>
+            <div class="gloss"></div>
+            <svg class="label" viewBox="-100 -100 200 200" fill="currentColor">
+              <defs>
+                <path id="label-top" d="M-72 0A72 72 0 0 1 72 0" />
+                <path id="label-base" d="M-83 0A83 83 0 0 0 83 0" />
+              </defs>
+              <g fill="none" stroke="currentColor">
+                <circle r="94" /><circle r="62" stroke-width=".6" /><circle r="13" stroke-width=".8" />
               </g>
-              <!-- Precision degree markings -->
-              <text x="160" y="25" class="tick-label" text-anchor="middle">000°</text>
-              <text x="295" y="163" class="tick-label" text-anchor="end">090°</text>
-              <text x="160" y="301" class="tick-label" text-anchor="middle">180°</text>
-              <text x="25" y="163" class="tick-label" text-anchor="start">270°</text>
+              <text><textPath href="#label-top" startOffset="50%">HYDROGEN MUSIC</textPath></text>
+              <text><textPath href="#label-base" startOffset="50%">STEREO</textPath></text>
+              <text x="-42" y="5">A</text><text x="42" y="5" letter-spacing="0">33⅓</text>
+              <circle r="7" />
             </svg>
-            <div class="orbit-scan"></div>
           </div>
-
-          <!-- Mid Orbit: Acoustic Waveform Equalizer Crown -->
-          <div class="orbit-ring ring-mid">
-            <div class="waveform-crown">
-              <span class="crown-bar b1"></span>
-              <span class="crown-bar b2"></span>
-              <span class="crown-bar b3"></span>
-              <span class="crown-bar b4"></span>
-              <span class="crown-bar b5"></span>
-              <span class="crown-bar b6"></span>
-              <span class="crown-bar b7"></span>
-              <span class="crown-bar b8"></span>
-              <span class="crown-bar b9"></span>
-              <span class="crown-bar b10"></span>
-              <span class="crown-bar b11"></span>
-              <span class="crown-bar b12"></span>
-              <span class="crown-bar b13"></span>
-              <span class="crown-bar b14"></span>
-              <span class="crown-bar b15"></span>
-              <span class="crown-bar b16"></span>
-            </div>
-          </div>
-
-          <!-- Inner Chamber: Vinyl Turntable Core & Typography -->
-          <div class="orbit-chamber">
-            <!-- Concentric vinyl micro-grooves -->
-            <div class="vinyl-groove g1"></div>
-            <div class="vinyl-groove g2"></div>
-
-            <div class="chamber-content">
-              <div class="chamber-kicker">MONSTER SIREN // ACOUSTICS</div>
-              <div class="chamber-title-row">
-                <svg class="chamber-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2v20M17 5v14M7 5v14M22 9v6M2 9v6" stroke-linecap="round"/>
-                </svg>
-                <span class="chamber-title">RESONANCE</span>
-              </div>
-              <div class="chamber-sub">
-                <span class="sub-item">HI-RES AUDIO</span>
-                <span class="sub-dot">/</span>
-                <span class="sub-item">FLAC 24-BIT</span>
-              </div>
-              <div class="chamber-date">DATE // 10 18</div>
-            </div>
-          </div>
-
-          <!-- Technical HUD Coordinates (non-colliding layout) -->
-          <div class="hud-labels">
-            <span class="hud-tag hud-tl">SYS: AUDIO_CORE // ONLINE</span>
-            <span class="hud-tag hud-tr">SAMPLING: 192.0 kHz</span>
-            <span class="hud-tag hud-bl">CHANNEL: 2.0 STEREO</span>
-            <span class="hud-tag hud-br">DYNAMIC LATENCY &lt; 3ms</span>
-          </div>
+          <div class="pulse"></div>
+          <div class="glint"></div>
         </div>
 
-        <!-- Bottom Tech Ribbon (Echoing RECOMMENDED SONG LIST badge and line) -->
-        <div class="stage-ribbon-bottom" aria-hidden="true">
-          <div class="ribbon-badge-bottom">
-            <span class="badge-en">PIPELINE INITIALIZATION</span>
-            <span class="badge-sep">//</span>
-            <span class="badge-cn">系统就绪</span>
-          </div>
-          <div class="ribbon-line-bottom"></div>
-          <div class="ribbon-reticle"></div>
-        </div>
-      </main>
-
-      <!-- Bottom Floating Dock: Directly matches .musicWidget in position, color, and size -->
-      <footer class="splash-dock" role="region" aria-label="启动进度">
-        <!-- Amber Accent Dot on Top-Right Corner (Exact match with Home Page MusicWidget) -->
-        <span class="dock-amber-dot" aria-hidden="true"></span>
-
-        <!-- Progress track across top edge of dock (matching MusicWidget progress bar) -->
-        <div class="dock-progress-track">
-          <div class="dock-progress-bar" data-progress-bar></div>
-        </div>
-
-        <div class="dock-main">
-          <!-- Left: 45x45 Album Thumbnail Cover with animated turntable lens -->
-          <div class="dock-cover" aria-hidden="true">
-            <div class="cover-lens">
-              <span class="disc-ring r1"></span>
-              <span class="disc-ring r2"></span>
-              <span class="disc-dot"></span>
-            </div>
-          </div>
-
-          <!-- Middle: Status message and dynamic telemetry readout -->
-          <div class="dock-info">
-            <div class="status-primary">
-              <span class="status-text" data-status>正在准备播放器...</span>
-              <span class="status-badge" data-current-phase>准备</span>
-            </div>
-            <div class="status-secondary">
-              <span class="telemetry-text" data-telemetry>LOADING CORE KERNEL & SOUND DRIVERS...</span>
-            </div>
-          </div>
-
-          <!-- Right: Precision numeric progress matching Home Page player controls position -->
-          <div class="dock-meta">
-            <div class="progress-counter">
-              <span class="progress-val" data-progress-number>08</span>
-              <span class="progress-sym">%</span>
-            </div>
-          </div>
-        </div>
+        <svg class="flock" viewBox="0 0 1200 750" aria-hidden="true">
+          <defs>
+            <g id="fold">
+              <path fill="var(--ocean)" d="M0 4 46 15 95 2 51 28Z" />
+              <path fill="var(--tide)" d="M0 4 48 19 51 28Z" />
+              <path fill="var(--mist)" d="M46 15 80 -28 60 12 48 19Z" />
+              <path fill="var(--ocean)" d="M46 15 50 2 80 -28Z" />
+              <path fill="var(--deep)" d="M48 19 95 2 62 20 38 48Z" />
+              <path fill="var(--tide)" d="M48 19 62 20 38 48Z" />
+            </g>
+          </defs>
+          <g class="far">
+            <use href="#fold" transform="translate(367 163) scale(.41) rotate(-12)" />
+            <use href="#fold" transform="translate(453 151) scale(.23) rotate(16)" />
+            <use href="#fold" transform="translate(1062 493) scale(.34) rotate(-10)" />
+            <use href="#fold" transform="translate(1111 478) scale(.18) rotate(6)" />
+          </g>
+          <g class="near">
+            <use href="#fold" transform="translate(936 547) rotate(-9) scale(1.21)" />
+            <use href="#fold" transform="translate(1030 139) rotate(-18) scale(.68)" />
+            <use href="#fold" transform="translate(469 533) rotate(-5) scale(.58)" />
+          </g>
+        </svg>
+        <h1 id="title" lang="en">
+          <span>Hydrogen</span>
+          <em>Music</em>
+        </h1>
+      </div>
+      <svg class="paper" width="100%" height="100%" aria-hidden="true">
+        <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="3" stitchTiles="stitch" /></filter>
+        <pattern id="fibers" patternUnits="userSpaceOnUse" width="150" height="150">
+          <rect width="150" height="150" filter="url(#grain)" />
+        </pattern>
+        <rect width="100%" height="100%" fill="url(#fibers)" />
+      </svg>
+      <footer>
+        <span data-status role="status">正在准备播放器...</span>
+        <div class="track" aria-hidden="true"><div data-progress-bar></div></div>
+        <span class="progress"><span data-progress-number>08</span>%</span>
       </footer>
-    </div>
+    </main>
   </body>
 </html>

@@ -203,15 +203,12 @@ const createSplashWindow = async (mainWindowOptions) => {
             terY: String(terY),
             gradAngle: String(gradAngle),
           };
-        } else if (snapshot.customColor && /^#[\da-f]{6}$/i.test(snapshot.customColor)) {
-          splashBgColor = snapshot.customColor;
-          splashQueryParams = {
-            customColor: snapshot.customColor,
-            dark: isDark ? "1" : "0",
-          };
         } else {
-          splashBgColor = isDark ? "#21262b" : "#f4f6f8";
+          splashBgColor = isDark ? "#21262b" : DEFAULT_SPLASH_BG_COLOR;
           splashQueryParams = { dark: isDark ? "1" : "0" };
+          if (/^#[\da-f]{6}$/i.test(snapshot.customColor)) {
+            splashQueryParams.customColor = snapshot.customColor;
+          }
         }
       }
     } catch (error) {
@@ -274,6 +271,31 @@ const closeSplashWindow = () => {
   splashWindow = null;
   if (win && !win.isDestroyed()) win.close();
 };
+
+// Carry the splash across the two native windows. Decode before showing the main
+// window, but don't wait for animation frames from its throttled hidden renderer.
+async function crossfadeSplash(splash, main, timeout = 200) {
+  const deadline = Date.now() + timeout;
+  const frame = await splash.webContents.capturePage();
+  if (frame.isEmpty() || main.isDestroyed() || main.isVisible()) return;
+  const image = frame.toJPEG(94).toString("base64");
+  await main.webContents.executeJavaScript(`
+    (async () => {
+      const sleeve = new Image();
+      sleeve.src = 'data:image/jpeg;base64,${image}';
+      sleeve.alt = '';
+      sleeve.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;pointer-events:none;transform-origin:65% 47%';
+      await sleeve.decode();
+      if (Date.now() >= ${deadline} || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      document.body.append(sleeve);
+      const lift = sleeve.animate([
+        { opacity: 1, transform: 'scale(1)' },
+        { opacity: 0, transform: 'scale(1.09)' }
+      ], { duration: 520, easing: 'cubic-bezier(.28,.03,.16,1)' });
+      lift.onfinish = lift.oncancel = () => sleeve.remove();
+    })()
+  `);
+}
 //electron单例
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -638,12 +660,19 @@ const createWindow = (winstate = createMainWindowState()) => {
     setSplashStatus("准备就绪", 100);
     if (splashWindow && !splashWindow.isDestroyed()) {
       try {
-        await Promise.race([
+        const transition = await Promise.race([
           splashWindow.webContents.executeJavaScript(
             "window.finishSplash ? window.finishSplash() : undefined",
           ),
           new Promise((resolve) => setTimeout(resolve, 5000)),
         ]);
+        if (transition === "reveal" && splashWindow && !splashWindow.isDestroyed()) {
+          const timeout = 200;
+          await Promise.race([
+            crossfadeSplash(splashWindow, win, timeout),
+            new Promise((resolve) => setTimeout(resolve, timeout)),
+          ]);
+        }
       } catch (_) {}
     }
     if (!win || win.isDestroyed()) {
