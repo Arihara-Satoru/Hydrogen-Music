@@ -191,7 +191,7 @@ export async function initializeCurrentAccountSession() {
     await clearAccountScopedState({ clearCookies: false, clearSessionCookies: true })
     invalidateNcmApiCookieCache()
 
-    const refreshed = await refreshLoginToken({ token: getCookie('token'), userid: getCookie('userid') }).catch(() => null)
+    const refreshed = await refreshLoginToken().catch(() => null)
     if (!isAccountSessionTokenActive(token)) return null
     if (!isLogin()) return null
     if (Number(refreshed?.status) === 1) updateStoredAuthCookies(refreshed)

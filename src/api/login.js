@@ -152,11 +152,12 @@ export function loginByPhone(params = {}) {
     })
 }
 
-export function refreshLoginToken({ token, userid } = {}) {
+export function refreshLoginToken() {
+    // 续期凭证由请求拦截器写入 Authorization，避免进入本地服务的 URL 日志。
     return request({
         url: '/login/token',
         method: 'get',
-        params: withTimestamp({ token, userid }),
+        params: withTimestamp(),
     })
 }
 

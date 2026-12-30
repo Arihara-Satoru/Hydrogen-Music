@@ -20,6 +20,7 @@ const {
   globalShortcut,
   Menu,
   ipcMain,
+  protocol,
   session,
   shell,
 } = require("electron");
@@ -89,6 +90,7 @@ let loadMainContentRef = null;
 let manualUpdateCheckInProgress = false;
 let hasDevServer = false;
 let aiMusicService = null;
+let kugouMediaSession;
 let kugouApiReadyPromise = Promise.resolve({
   ready: false,
   error: "kugou-api-not-started",
@@ -304,6 +306,7 @@ const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
+  const mediaReady = require("./src/electron/kugouNetwork").prepareKugouNetwork({ app, protocol, session });
   app.on("second-instance", (event, commandLine, workingDirectory) => {
     if (myWindow) {
       if (myWindow.isMinimized()) myWindow.restore();
@@ -340,7 +343,7 @@ if (!gotTheLock) {
       console.error("Unhandled exception captured:", err);
     });
     const mainWindowState = createMainWindowState();
-    await createSplashWindow(mainWindowState.winOptions);
+    [kugouMediaSession] = await Promise.all([mediaReady, createSplashWindow(mainWindowState.winOptions)]);
     // ponytail: 启动时只探测一次 dev server；若后续再启动 Vite，需要把这里升级成按次重试或显式开发开关。
     hasDevServer = !app.isPackaged && !require('./src/electron/animationDiagnosticGate.cjs').animationDiagnosticsAllowed(app) && (await isDevServerReachable());
     setSplashStatus("正在准备播放器...", 24);
@@ -845,7 +848,7 @@ const createWindow = (winstate = createMainWindowState()) => {
       manualUpdateCheckInProgress = Boolean(value);
     },
   });
-  MusicDownload(win);
+  MusicDownload(win, kugouMediaSession);
   LocalFiles(win, app);
   InitTray(
     win,

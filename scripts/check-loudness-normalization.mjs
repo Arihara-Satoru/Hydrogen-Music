@@ -324,7 +324,7 @@ playerState.loudnessNormalization = true
 player.namespace.setPlaybackRate(1.25)
 assert.equal(active.rate(), 1.25)
 player.namespace.setPlaybackRate(1)
-await player.namespace.refreshStreamAndResume('loaderror')
+await player.namespace.refreshStreamAndResume()
 active = playerState.currentMusic
 active.emit('load'); await settle()
 assert.equal(active.__hmLoudnessMode, 'realtime')
@@ -509,6 +509,59 @@ canceledPreload.unload()
 await settle()
 assert.equal(canceledPreloadPlayCalls, 0, 'preloaded path must also skip autoplay after unload')
 assert.equal(canceledPreload.playing(), false)
+
+// A failed preload must not retry on every tick or skip the current track when playback fails.
+Object.assign(playerState, { currentMusic: null, currentIndex: 0, songId: 1, playing: false })
+const attempts = []
+playerDependencies['./musicUrlResolver'].setExport('resolveTrackByQualityPreference', async song => {
+    attempts.push(song.id)
+    if (attempts.length <= 2) throw Object.assign(new Error('ECONNREFUSED'), { isNetworkError: true })
+    return track
+})
+await player.namespace.preloadGaplessSong()
+await player.namespace.preloadGaplessSong()
+assert.deepEqual(attempts, [2])
+warnings.length = 0
+context.console.warn = (...args) => warnings.push(args)
+await player.namespace.getSongUrl(1, 0, true, false)
+await settle()
+context.console.warn = console.warn
+assert.deepEqual(warnings, [['获取歌曲播放地址失败:', 'ECONNREFUSED']])
+assert.deepEqual(attempts, [2, 1])
+assert.equal(playerState.playing, false)
+assert.equal(playerState.songId, 1)
+player.namespace.startMusic({ userInitiated: true })
+await settle()
+assert.deepEqual(attempts, [2, 1, 1])
+assert.ok(playerState.currentMusic)
+
+// Even if the API keeps returning a URL, a broken stream gets only one refresh.
+context.console.warn = (...args) => warnings.push(args)
+playerState.loudnessNormalization = false
+player.namespace.play(track.url, true)
+const broken = playerState.currentMusic
+broken.emit('loaderror', 1, 4)
+broken.emit('playerror', 1, 4)
+await settle()
+assert.notEqual(playerState.currentMusic, broken)
+playerState.currentMusic.emit('loaderror', 1, 4)
+await settle()
+assert.deepEqual(attempts, [2, 1, 1, 1])
+assert.equal(playerState.currentMusic, null)
+assert.equal(playerState.playing, false)
+assert.equal(playerState.songId, 1)
+context.console.warn = console.warn
+
+// Ordinary unavailable tracks still advance, but never loop through the same list twice.
+attempts.length = 0
+playerDependencies['./musicUrlResolver'].setExport('resolveTrackByQualityPreference', async song => {
+    attempts.push(song.id)
+    return attempts.length <= 2 ? null : track
+})
+await player.namespace.getSongUrl(1, 0, true, false)
+await settle()
+assert.deepEqual(attempts, [1, 2])
+assert.equal(playerState.currentMusic, null)
 
 const settingsSource = await readFile('src/views/Settings.vue', 'utf8')
 assert.ok(settingsSource.includes('>响度均衡</div>'))

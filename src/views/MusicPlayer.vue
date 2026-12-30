@@ -153,7 +153,8 @@ const fetchCommentCount = async target => {
                     show_classify: 0,
                     show_hotword_list: 0,
                 });
-            } catch (_) {
+            } catch (error) {
+                if (error?.isNetworkError) return;
                 response = null;
             }
 

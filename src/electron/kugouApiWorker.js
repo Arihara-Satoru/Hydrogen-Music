@@ -1,5 +1,15 @@
 const { parentPort, workerData } = require("worker_threads");
 
+// 独立后端默认会打印完整 URL 和 Axios 错误对象，二者都可能包含登录或播放凭证。
+const log = console.log;
+console.log = (...args) => {
+  const [tag, url, result] = args;
+  if (tag !== "[OK]" && tag !== "[ERR]") return log(...args);
+  const body = result?.body;
+  const code = body?.msg?.code ?? body?.error_code ?? body?.errcode ?? body?.code;
+  log([tag, String(url).split("?", 1)[0], result?.status, code].filter(value => value != null).join(" "));
+};
+
 let kugouApiServer = null;
 
 function post(type, payload = {}) {
@@ -50,6 +60,8 @@ async function start() {
     process.env.platform = process.env.platform || workerData.platform || "lite";
     process.env.PORT = String(workerData.port || 36530);
     process.env.HOST = workerData.host || "127.0.0.1";
+    // 独立后端的显式代理会覆盖 NO_PROXY，播放器内的酷狗请求始终直连。
+    process.env.KUGOU_API_PROXY = "";
     if (workerData.deviceGuid) process.env.KUGOU_API_GUID = workerData.deviceGuid;
     if (workerData.deviceDev) process.env.KUGOU_API_DEV = workerData.deviceDev;
 

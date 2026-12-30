@@ -79,15 +79,12 @@ let isProgress = false;
 let musicProgress = null;
 let loadLast = true;
 let playModeOne = false; //为true代表顺序播放已全部结束
-let refreshingStream = false;
-let lastRefreshAttempt = 0;
-let streamRefreshToken = 0;
 let playbackRequestToken = 0;
 let playbackPauseToken = 0;
 let lastPersistedProgressSignature = "";
 let gaplessPreload = null;
 let gaplessPreloadToken = 0;
-let gaplessPreloadPendingKey = "";
+let gaplessPreloadAttemptKey = "";
 let disposeGaplessTransitionTicker = null;
 let gaplessTransitionInProgress = false;
 // ponytail: fixed lead time is best-effort; replace it with measured fetch/decode timing if gapless misses need adaptive calibration.
@@ -559,7 +556,7 @@ function clearChorusPrefetchData() {
 
 function clearGaplessPreload({ invalidate = true, unload = true } = {}) {
   if (invalidate) gaplessPreloadToken += 1;
-  gaplessPreloadPendingKey = "";
+  gaplessPreloadAttemptKey = "";
   if (unload && gaplessPreload?.player) {
     gaplessPreload.player.unload?.();
   }
@@ -650,11 +647,12 @@ async function preloadGaplessSong() {
   ) {
     return gaplessPreload;
   }
-  if (gaplessPreloadPendingKey === preloadKey) return null;
+  // ponytail: 同一首歌预加载失败后等到正式切歌再试，避免每次进度更新都重新请求。
+  if (gaplessPreloadAttemptKey === preloadKey) return null;
 
   clearGaplessPreload({ unload: true });
   const token = gaplessPreloadToken;
-  gaplessPreloadPendingKey = preloadKey;
+  gaplessPreloadAttemptKey = preloadKey;
 
   try {
     const playbackInfo = await resolveGaplessPlaybackInfo(
@@ -679,12 +677,10 @@ async function preloadGaplessSong() {
       trackInfo: playbackInfo.trackInfo,
       createdAt: Date.now(),
     };
+    gaplessPreloadAttemptKey = "";
     return gaplessPreload;
   } catch (_) {
-    if (token === gaplessPreloadToken) gaplessPreload = null;
     return null;
-  } finally {
-    if (token === gaplessPreloadToken) gaplessPreloadPendingKey = "";
   }
 }
 
@@ -1544,7 +1540,10 @@ function loadStoredPlaylist() {
 
 function startRestoredMusicAfterWidgetEnter() {
   // 启动自动播放等底部播放器入场动画结束后再开声，避免 UI 还没弹出就开始播放。
-  setTimeout(() => startMusic(), 650);
+  const restored = currentMusic.value;
+  if (restored) setTimeout(() => {
+    if (currentMusic.value === restored) startMusic();
+  }, 650);
 }
 
 function hasSameSongIds(firstList, secondList) {
@@ -1734,20 +1733,34 @@ function persistPlaybackProgress() {
   windowApi.saveLastPlaybackProgress(payload);
 }
 
-async function refreshStreamAndResume(eventType, error) {
+function stopFailedPlayback(message, skipped = 0) {
+  stopProgressSampling();
+  currentMusic.value?.unload?.();
+  currentMusic.value = null;
+  playing.value = false;
+  loudnessNormalizationActive.value = false;
+  lyric.value = null;
+  // 单曲不可播最多尝试一轮，连接中断或音频加载失败时停在当前曲目。
+  if (skipped && skipped < songList.value?.length) return playNext({ skipped });
+  playerChangeSong.value = false;
+  restorePlayerLyricAfterSongChange();
+  syncExternalPlaybackState();
+  noticeOpen(message, 3);
+}
+
+async function refreshStreamAndResume({ streamRefreshed } = {}) {
   if (interceptTogetherControl('stream-error')) return;
-  const now = Date.now();
-  if (refreshingStream || now - lastRefreshAttempt < 500) return;
   const currentSong = songList.value && songList.value[currentIndex.value];
   if (!currentSong || currentSong.type === "local") return;
-  if (!songId.value) return;
-
   const targetSongId = songId.value;
   const targetHowl = currentMusic.value;
-  refreshingStream = true;
-  lastRefreshAttempt = now;
-  const token = ++streamRefreshToken;
-
+  if (!targetSongId || !targetHowl || targetHowl.__hmRefreshing) return;
+  // 按本次播放限制刷新次数。仅按时间节流会在慢请求失败时一直重试。
+  if (streamRefreshed) return stopFailedPlayback("音频加载失败，点击播放重试");
+  targetHowl.__hmRefreshing = true;
+  const token = playbackRequestToken;
+  const isCurrent = () => isActivePlaybackRequest(token, targetSongId) &&
+    currentMusic.value === targetHowl && targetHowl.state() !== "unloaded";
   const resumePosition = getSafeCurrentSeek();
 
   try {
@@ -1769,19 +1782,8 @@ async function refreshStreamAndResume(eventType, error) {
     }
 
     // 防止旧歌曲的异步刷新覆盖当前已切换的新歌曲。
-    if (
-      token !== streamRefreshToken ||
-      songId.value !== targetSongId ||
-      currentMusic.value !== targetHowl
-    ) {
-      return;
-    }
-
-    if (!nextStreamUrl) {
-      console.error("刷新歌曲播放地址失败：未返回url", trackInfo);
-      noticeOpen("当前歌曲链接已失效，请尝试切换下一首", 2);
-      return;
-    }
+    if (!isCurrent()) return;
+    if (!nextStreamUrl) return stopFailedPlayback("当前歌曲链接已失效，点击播放重试");
 
     try {
       if (isSirenSong(currentSong)) {
@@ -1795,12 +1797,11 @@ async function refreshStreamAndResume(eventType, error) {
     }
 
     progress.value = resumePosition;
-    play(nextStreamUrl, true, resumePosition, null, { trackInfo });
+    play(nextStreamUrl, playing.value, resumePosition, null, { trackInfo, streamRefreshed: true });
   } catch (fetchError) {
-    console.error("刷新歌曲播放地址失败:", fetchError);
-    noticeOpen("刷新播放地址失败，请尝试切换歌曲", 2);
-  } finally {
-    refreshingStream = false;
+    if (!isCurrent()) return;
+    console.warn("刷新歌曲播放地址失败:", fetchError.message);
+    stopFailedPlayback("刷新播放地址失败，点击播放重试");
   }
 }
 
@@ -1809,7 +1810,6 @@ async function refreshStreamAndResume(eventType, error) {
 export function stopTogetherPlayback() {
   playbackRequestToken++;
   playbackPauseToken++;
-  streamRefreshToken++;
   stopProgressSampling();
   clearGaplessPreload();
   clearChorusPlaybackState();
@@ -2032,8 +2032,8 @@ export function play(
     },
     onplayerror: function (_id, err) {
       if (currentMusic.value !== playback || playback.state?.() === "unloaded") return;
-      console.warn("检测到播放错误，尝试刷新播放地址", err);
-      refreshStreamAndResume("playerror", err);
+      console.warn("播放失败:", err);
+      refreshStreamAndResume(playOptions);
     },
     onloaderror: function (_id, err) {
       if (currentMusic.value !== playback || playback.state?.() === "unloaded") return;
@@ -2047,8 +2047,8 @@ export function play(
         });
         return;
       }
-      console.warn("加载音频失败，尝试刷新播放地址", err);
-      refreshStreamAndResume("loaderror", err);
+      console.warn("加载音频失败:", err);
+      refreshStreamAndResume(playOptions);
     },
   }));
   currentMusic.value = playback;
@@ -2786,21 +2786,20 @@ export async function getSongUrl(
     restorePlayerLyricAfterSongChange();
     return;
   }
+  const handlePlaybackFailure = (error) => {
+    if (!isCurrentRequest()) return;
+    if (error) console.warn("获取歌曲播放地址失败:", error.message || error);
+    if (error?.isNetworkError) return stopFailedPlayback("连接失败，请检查网络后重试");
+    stopFailedPlayback("当前歌曲无法播放", autoplay ? (playbackOptions.skipped || 0) + 1 : 0);
+  };
+
   if (isSirenSong(targetSong)) {
     clearCurrentSongLevel(targetSong);
     try {
       const sirenPlayback = await resolveSirenSongPlayback(targetSong);
       if (songId.value !== targetSongId) return;
 
-      if (!sirenPlayback?.streamUrl) {
-        noticeOpen("当前歌曲无法播放", 2);
-        clearInterval(musicProgress);
-        playing.value = false;
-        currentMusic.value = null;
-        lyric.value = null;
-        playNext();
-        return;
-      }
+      if (!sirenPlayback?.streamUrl) return handlePlaybackFailure();
 
       const preloadedEntry = takeGaplessPreload(
         targetSongId,
@@ -2830,13 +2829,7 @@ export async function getSongUrl(
 
       restorePlayerLyricAfterSongChange();
     } catch (error) {
-      console.error("获取塞壬歌曲播放地址失败:", error);
-      noticeOpen("当前歌曲无法播放", 2);
-      clearInterval(musicProgress);
-      playing.value = false;
-      currentMusic.value = null;
-      lyric.value = null;
-      playNext();
+      handlePlaybackFailure(error);
     }
     return;
   }
@@ -2885,18 +2878,10 @@ export async function getSongUrl(
     if (!isCurrentRequest()) return;
     if (result?.success == true) {
       const preferredQuality = getPreferredQuality(quality.value);
-      resolveTrackByQualityPreference(targetSong, preferredQuality).then(
+      return resolveTrackByQualityPreference(targetSong, preferredQuality).then(
         (trackInfo) => {
           if (!isCurrentRequest()) return;
-          if (!trackInfo || !trackInfo.url) {
-            noticeOpen("当前歌曲无法播放", 2);
-            clearInterval(musicProgress);
-            playing.value = false;
-            currentMusic.value = null;
-            lyric.value = null;
-            playNext();
-            return;
-          }
+          if (!trackInfo?.url) return handlePlaybackFailure();
           const preloadedEntry = takeGaplessPreload(
             targetSongId,
             trackInfo.url,
@@ -2933,25 +2918,11 @@ export async function getSongUrl(
             else currentMusic.value?.once?.("load", startChorusPlayback);
           }
         },
-      ).catch((error) => {
-        if (!isCurrentRequest()) return;
-        console.warn("获取歌曲播放地址失败:", error);
-        noticeOpen("当前歌曲无法播放", 2);
-        clearInterval(musicProgress);
-        playing.value = false;
-        currentMusic.value = null;
-        lyric.value = null;
-        playNext();
-      });
+      );
     } else {
-      noticeOpen("当前歌曲无法播放", 2);
-      clearInterval(musicProgress);
-      playing.value = false;
-      currentMusic.value = null;
-      lyric.value = null;
-      playNext();
+      handlePlaybackFailure();
     }
-  });
+  }).catch(handlePlaybackFailure);
 }
 
 export function startMusic(options = {}) {

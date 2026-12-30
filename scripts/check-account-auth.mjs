@@ -76,6 +76,10 @@ assert.doesNotMatch(login.headers.Authorization, /token=|t1=/)
 
 const oldRequest = await requestHooks[0]({ url: '/user/detail' })
 const fail = (data, url = '/user/detail', status = 502, config = oldRequest) => ({ config: { ...config, url }, response: { status, data } })
+const refused = fail({ status: 0, msg: { code: 'ECONNREFUSED', message: 'connect ECONNREFUSED 127.0.0.1:7890' } }, '/privilege/lite')
+await assert.rejects(responseHooks[1](refused), error => error.isNetworkError && error.message === refused.response.data.msg.message)
+await assert.rejects(responseHooks[1](fail({ error_code: 203, msg: '音质不可用' }, '/song/url')), error => !error.isNetworkError)
+assert.equal(notices.length, 0)
 const networkError = fail({ status: 0, msg: 'ECONNRESET' })
 await assert.rejects(responseHooks[1](networkError), error => error === networkError)
 assert.equal(clearCount, 0)
@@ -114,7 +118,8 @@ await assert.rejects(responseHooks[1](fail(result, '/login/token', 502, expiredR
 assert.equal(clearCount, 3, 'explicit renewal authentication failures must clear the account')
 
 const loginModule = await load('src/api/login.js', { '../utils/request': mock({ default: config => config }) })
-const refresh = loginModule.namespace.refreshLoginToken({ token: 'test', userid: '123' })
+const refresh = loginModule.namespace.refreshLoginToken()
+assert.deepEqual(Object.keys(refresh.params), ['timestamp'], 'credentials must never appear in the logged renewal URL')
 assert.equal(typeof refresh.params.timestamp, 'number', 'token renewal must bypass the API response cache')
 assert.equal(module.namespace.default, request)
 

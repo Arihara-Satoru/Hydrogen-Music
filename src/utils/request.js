@@ -18,6 +18,10 @@ const request = axios.create({
 });
 
 const LOGIN_COOKIE_KEYS = ['token', 'userid', 'vip_type', 'vip_token', 't1']
+const NETWORK_ERROR_CODES = new Set([
+  'ERR_NETWORK', 'ECONNREFUSED', 'ECONNRESET', 'ECONNABORTED', 'ETIMEDOUT',
+  'ENETUNREACH', 'EHOSTUNREACH', 'ENOTFOUND', 'EAI_AGAIN',
+])
 
 let cachedAuthCookieString = null
 let kugouApiReadyPromise = null
@@ -106,6 +110,7 @@ request.interceptors.request.use(async function (config) {
   if (apiStatus?.ready === false) {
     const error = new Error(apiStatus.error || 'kugou-api-unavailable')
     error.config = config
+    error.isNetworkError = true
     throw error
   }
 
@@ -158,14 +163,20 @@ request.interceptors.response.use(function (response) {
   }, function (error) {
     const url = error?.config?.url || ''
     const status = error?.response?.status
-    const msg = error?.response?.data?.message || error?.response?.data?.msg || error?.response?.data?.errmsg || error?.response?.data?.error
+    const data = error?.response?.data
+    // 本地 API 把上游连接错误放在 msg 中，歌曲权限等业务错误也可能返回 502。
+    if (NETWORK_ERROR_CODES.has(data?.msg?.code || error?.code)) error.isNetworkError = true
+    const detail = data?.message || data?.msg || data?.errmsg || data?.error
+    const msg = typeof detail === 'object' ? detail?.message : detail
     if (msg) error.message = String(msg)
-    const authFailure = isAccountAuthFailure(error?.response?.data, url, status)
+    const authFailure = isAccountAuthFailure(data, url, status)
     if (authFailure && isLogin() && matchesCurrentAccount(error?.config)) {
       triggerAutoLogout()
     }
 
     const suppressGlobalNotice = url.startsWith('/listen/together/') || url === '/comment/music/send'
+      || (error?.isNetworkError && (url === '/song/climax' || url === '/comment/count'
+        || (url === '/comment/music' && error.config.params?.pagesize === 1)))
       || url === '/pc/diantai'
       || url === '/yueku/banner'
       || url === '/audio/match'

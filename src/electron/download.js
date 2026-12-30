@@ -4,6 +4,7 @@ const fse = require('fs-extra')
 const axios = require('axios')
 const { randomUUID } = require('crypto')
 const { getElectronStore } = require('./store')
+const { isKugouUrl } = require('./kugouNetwork')
 const { parseStream } = require('./musicMetadata')
 const path = require('path');
 const NodeID3 = require('node-id3')
@@ -193,7 +194,7 @@ async function finalizeDownloadedFile(audioPath, context, options = {}) {
   }
 }
 
-module.exports = async function MusicDownload(win) {
+module.exports = async function MusicDownload(win, kugouMediaSession) {
   const Store = await getElectronStore()
   const settingsStore = new Store({ name: 'settings' })
   let isClose = false
@@ -236,10 +237,11 @@ module.exports = async function MusicDownload(win) {
     downloadObj.album = args.album || null
     const savePath = await settingsStore.get('settings')
     downloadObj.savePath = path.join(savePath.local.downloadFolder, path.sep)
-    win.webContents.downloadURL(downloadObj.downloadUrl)
+    const target = isKugouUrl(downloadObj.downloadUrl) ? kugouMediaSession : win.webContents
+    target.downloadURL(downloadObj.downloadUrl)
   })
 
-  win.webContents.session.on('will-download', (event, item, webContents) => {
+  const onDownload = (event, item) => {
     const context = {
       ...downloadObj,
       type: resolveDownloadExtension(item, downloadObj.type),
@@ -286,10 +288,6 @@ module.exports = async function MusicDownload(win) {
     item.setSavePath(audioPath)
 
     const totalBytes = item.getTotalBytes();
-
-    console.log(item.getURL())
-    console.log(totalBytes)
-    console.log(item.getSavePath())
 
     let interruptedTimes = 0
     item.on('updated', (event, state) => {
@@ -369,7 +367,9 @@ module.exports = async function MusicDownload(win) {
     ipcMain.on('download-cancel', () => {
       item.cancel()
     })
-  })
+  }
+  win.webContents.session.on('will-download', onDownload)
+  kugouMediaSession?.on('will-download', onDownload)
 }
 
 // 构建合并后的 LRC 文本：核心修复——兼容 [mm:ss:cc] 与 [mm:ss.xxx] 时间格式

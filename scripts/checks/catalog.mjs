@@ -93,6 +93,7 @@ export const checks = [
   check('fm-cover-animation', 'electron', 'FM 封面入场与中断动画', { extension: 'cjs' }),
   check('fm-theme', 'electron', 'FM 双布局及动态主题', { extension: 'cjs' }),
   check('home-skeleton', 'electron', '首页骨架屏真实渲染', { extension: 'cjs' }),
+  check('kugou-network', 'electron', '酷狗直连、分段传输、代理隔离与日志脱敏', { extension: 'cjs' }),
   check('loudness-audio', 'electron', 'AudioWorklet 生产资源及音频链路', { extension: 'cjs', needsBuild: true }),
   check('loudness-switching', 'electron', '真实 Howler 快速切歌', { extension: 'cjs' }),
   check('lyric-furigana-browser', 'electron', '日语歌词注音排版与离线词典加载', { extension: 'cjs' }),

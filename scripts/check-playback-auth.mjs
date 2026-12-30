@@ -78,6 +78,12 @@ const baseResponder = async ({ url }) => {
 }
 const resetRequests = handler => { requests.length = 0; responder = handler }
 
+// A refused connection affects every quality and endpoint. Manual retry must still work.
+const refused = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:7890'), { isNetworkError: true })
+resetRequests(() => { throw refused })
+await assert.rejects(() => resolveTrack(track, 'high'), error => error === refused)
+assert.deepEqual(requests.map(item => item.url), ['/register/dev'])
+
 // The real API and resolver must register the device, select the quality hash and explicitly pass auth.
 resetRequests(config => config.url === '/song/url/auth/merge' ? stream(config.params.quality) : baseResponder(config))
 let result = await resolveTrack(track, 'high')
@@ -93,6 +99,27 @@ assert.equal(result.bitsPerSample, 24)
 assert.equal(result.br, 2304000)
 assert.equal(result.loudness, undefined, 'upstream loudness must not be passed to playback')
 const firstAuthTimestamp = requests.find(item => item.url === '/user/verify').params.timestamp
+
+for (const failedUrl of ['/privilege/lite', '/user/verify', '/song/url/auth/merge', '/song/url', '/song/url/new', '/user/cloud/url']) {
+    resetRequests(config => {
+        if (config.url === failedUrl) throw refused
+        if (config.url.startsWith('/song/url')) return { status: 2, url: [] }
+        return baseResponder(config)
+    })
+    const input = failedUrl === '/user/cloud/url' ? { ...track, source: 'cloud' } : track
+    await assert.rejects(() => resolveTrack(input, 'high'), error => error === refused)
+    assert.equal(requests.at(-1).url, failedUrl)
+    assert.equal(requests.filter(item => item.url === failedUrl).length, 1)
+}
+
+// A working lower-quality URL is still usable if the next lookup fails.
+resetRequests(config => {
+    if (config.url === '/song/url/auth/merge') return stream('flac')
+    if (config.url === '/song/url') throw refused
+    return baseResponder(config)
+})
+assert.equal((await resolveTrack(track, 'high')).level, 'flac')
+assert.equal(requests.filter(item => item.url === '/song/url').length, 1)
 
 // Search/list variants use the same album context; nested payloads and backup URLs retain source metadata.
 resetRequests(config => config.url === '/song/url/auth/merge'

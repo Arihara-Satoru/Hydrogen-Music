@@ -54,6 +54,7 @@ export async function ensureDeviceRegistered() {
         invalidateNcmApiCookieCache()
         deviceRegistered = true
     }).catch((error) => {
+        if (error?.isNetworkError) throw error
         console.warn('设备注册失败，继续尝试播放:', error)
     }).finally(() => {
         deviceRegistrationPromise = null
@@ -112,6 +113,7 @@ async function getQualityHashes(song) {
     try {
         return buildQualityHashMap(await getSongPrivilegeLite(song))
     } catch (error) {
+        if (error?.isNetworkError) throw error
         console.warn('获取歌曲音质信息失败，使用原始 hash 继续尝试:', error)
         return null
     }
@@ -120,14 +122,8 @@ async function getQualityHashes(song) {
 /**
  * 尝试用指定品质获取歌曲播放地址
  */
-async function requestTrack(song, level, getPlaybackAuth, requireCurrentSession) {
+async function requestTrack(song, level, getPlaybackAuth, requireCurrentSession, rememberFallbackTrack) {
     let lastError = null
-    let fallbackTrack = null
-    const rememberFallbackTrack = trackInfo => {
-        const index = QUALITY_FALLBACK_ORDER.indexOf(trackInfo?.level)
-        if (!trackInfo?.url || index < QUALITY_FALLBACK_ORDER.indexOf(level)) return
-        if (!fallbackTrack || index < QUALITY_FALLBACK_ORDER.indexOf(fallbackTrack.level)) fallbackTrack = trackInfo
-    }
 
     // 云盘歌曲优先走酷狗专用接口，拿不到时再回退到普通歌曲地址接口。
     if (song && typeof song === 'object' && song.source === 'cloud') {
@@ -152,6 +148,7 @@ async function requestTrack(song, level, getPlaybackAuth, requireCurrentSession)
                 }
             } catch (error) {
                 requireCurrentSession()
+                if (error?.isNetworkError) throw error
                 console.warn('云盘专用地址获取失败，回退到普通歌曲接口:', error)
             }
         }
@@ -165,39 +162,28 @@ async function requestTrack(song, level, getPlaybackAuth, requireCurrentSession)
         requireCurrentSession()
         const trackInfo = songInfo?.data?.[0]
         if (trackInfo?.url && trackInfo.level === level) return trackInfo
-        rememberFallbackTrack(trackInfo)
+        rememberFallbackTrack(trackInfo, level)
     } catch (error) {
         requireCurrentSession()
+        if (error?.isNetworkError) throw error
         lastError = error
     }
 
-    // Auth 链路不可用时，保留 /song/url（基础接口）兼容兜底。
-    try {
-        const songInfo = await getMusicUrl(song, level)
-        requireCurrentSession()
-        const trackInfo = songInfo?.data?.[0]
-        if (trackInfo?.url && trackInfo.level === level) return trackInfo
-        rememberFallbackTrack(trackInfo)
-    } catch (error) {
-        requireCurrentSession()
-        lastError ||= error
-    }
-
     // 部分版权资源只有使用概念版播放页 ID 时才会返回 URL。
-    try {
-        const songInfo = await getMusicUrl(song, level, {
-            ppage_id: PLAYBACK_PPAGE_ID,
-        })
-        requireCurrentSession()
-        const trackInfo = songInfo?.data?.[0]
-        if (trackInfo?.url && trackInfo.level === level) return trackInfo
-        rememberFallbackTrack(trackInfo)
-    } catch (error) {
-        requireCurrentSession()
-        lastError ||= error
+    for (const params of [{}, { ppage_id: PLAYBACK_PPAGE_ID }]) {
+        try {
+            const songInfo = await getMusicUrl(song, level, params)
+            requireCurrentSession()
+            const trackInfo = songInfo?.data?.[0]
+            if (trackInfo?.url && trackInfo.level === level) return trackInfo
+            rememberFallbackTrack(trackInfo, level)
+        } catch (error) {
+            requireCurrentSession()
+            if (error?.isNetworkError) throw error
+            lastError ||= error
+        }
     }
 
-    if (fallbackTrack) return fallbackTrack
     if (lastError) throw lastError
     return null
 }
@@ -226,9 +212,9 @@ export async function resolveTrackByQualityPreference(song, preferredLevel) {
         playbackAuthPromise ||= getMusicPlaybackAuth()
         return playbackAuthPromise
     }
-    const rememberFallbackTrack = trackInfo => {
+    const rememberFallbackTrack = (trackInfo, requestedLevel = fallbackLevels[0]) => {
         const index = fallbackLevels.indexOf(trackInfo?.level)
-        if (!trackInfo?.url || index < 0) return
+        if (!trackInfo?.url || index < fallbackLevels.indexOf(requestedLevel)) return
         if (!fallbackTrack || index < fallbackLevels.indexOf(fallbackTrack.level)) fallbackTrack = trackInfo
     }
 
@@ -247,12 +233,17 @@ export async function resolveTrackByQualityPreference(song, preferredLevel) {
                 qualityHash ? withSongHash(song, qualityHash) : song,
                 level,
                 getPlaybackAuth,
-                requireCurrentSession
+                requireCurrentSession,
+                rememberFallbackTrack
             )
             rememberFallbackTrack(trackInfo)
             if (trackInfo?.url && trackInfo.level === level) return fallbackTrack
         } catch (error) {
             requireCurrentSession()
+            if (error?.isNetworkError) {
+                if (fallbackTrack) return fallbackTrack
+                throw error
+            }
             // 记录最后一次错误，继续尝试更低一档音质。
             lastError = error
         }
@@ -265,6 +256,7 @@ export async function resolveTrackByQualityPreference(song, preferredLevel) {
         rememberFallbackTrack(songInfoNew?.data?.[0])
     } catch (fallbackError) {
         requireCurrentSession()
+        if (fallbackError?.isNetworkError && !fallbackTrack) throw fallbackError
         console.warn('/song/url/new 降级请求也失败:', fallbackError)
     }
 
