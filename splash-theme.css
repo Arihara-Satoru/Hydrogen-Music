@@ -33,7 +33,6 @@ body {
   min-height: 420px;
   margin: 0;
   overflow: hidden;
-  background: var(--splash-ink);
 }
 
 body {
@@ -57,6 +56,7 @@ body {
     / 4.5rem minmax(0, 1fr);
   overflow: hidden;
   isolation: isolate;
+  will-change: transform, opacity, clip-path;
   background: var(--splash-ink);
   color: var(--splash-paper);
 }

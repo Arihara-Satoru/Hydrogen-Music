@@ -146,15 +146,16 @@ if (typeof document !== "undefined") {
   }
 
   async function finishExposure() {
-    if (reduceMotion.matches) return;
-    // The one-shot light has already finished on slow launches.
-    const [pulse] = document.querySelector(".pulse").getAnimations();
-    if (pulse) await pulse.finished.catch(() => {});
-    // capturePage reads the last painted frame. Give the 100% update a paint first.
-    if (!document.hidden) {
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (!reduceMotion.matches && !document.hidden) {
+      // The one-shot light has already finished on slow launches.
+      const [pulse] = document.querySelector(".pulse").getAnimations();
+      if (pulse) await pulse.finished.catch(() => {});
     }
-    if (!reduceMotion.matches) return "reveal";
+    root.classList.add("is-revealing");
+    if (reduceMotion.matches || document.hidden) return;
+    const sleeve = document.querySelector(".sleeve");
+    const reveal = sleeve.getAnimations().find(animation => animation.animationName === "unfold");
+    if (reveal) await reveal.finished.catch(() => {});
   }
 
   window.finishSplash = () => {

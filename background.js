@@ -17,6 +17,7 @@ if (isCreateMpris) {
 const {
   app,
   BrowserWindow,
+  WebContentsView,
   globalShortcut,
   Menu,
   ipcMain,
@@ -63,8 +64,7 @@ const SPLASH_BACKGROUND_COLORS = {
   endfield: "#f2f2f0",
   ark: "#080a0b",
 };
-let splashWindow = null;
-let resolvedThemeBgColor = DEFAULT_SPLASH_BG_COLOR;
+let splash = null;
 
 const hslToHex = (hue, saturation, lightness) => {
   const s = saturation / 100;
@@ -119,9 +119,7 @@ const createMainWindowState = () => {
   });
 };
 
-const createSplashWindow = async (mainWindowOptions) => {
-  if (splashWindow && !splashWindow.isDestroyed()) return splashWindow;
-
+const showSplash = async (win) => {
   let splashTheme = DEFAULT_SPLASH_THEME;
   try {
     const Store = await getElectronStore();
@@ -217,89 +215,51 @@ const createSplashWindow = async (mainWindowOptions) => {
     }
   }
 
-  resolvedThemeBgColor = splashBgColor;
-
-  const win = new BrowserWindow({
-    ...mainWindowOptions,
-    resizable: false,
-    maximizable: false,
-    minimizable: false,
-    frame: false,
-    show: false,
-    skipTaskbar: true,
-    backgroundColor: splashBgColor,
-    webPreferences: {
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-
-  splashWindow = win;
-  win.on("closed", () => {
-    if (splashWindow === win) splashWindow = null;
-  });
-
+  if (win.isDestroyed()) return;
+  // 启动页覆盖在同一窗口内，透明区域直接露出已绘制的首页，切换时无需截图。
+  win.setBackgroundColor(splashBgColor);
+  const view = new WebContentsView({ webPreferences: { sandbox: true } });
+  const { webContents } = view;
+  view.setBackgroundColor("#00000000");
+  const resize = () => {
+    const [width, height] = win.getContentSize();
+    view.setBounds({ x: 0, y: 0, width, height });
+  };
+  const close = () => {
+    splash = null;
+    win.off("resize", resize);
+    win.off("closed", close);
+    if (!win.isDestroyed()) win.contentView.removeChildView(view);
+    if (!webContents.isDestroyed()) webContents.close();
+  };
+  splash = { webContents, close };
+  win.contentView.addChildView(view);
+  resize();
+  win.on("resize", resize);
+  win.once("closed", close);
   try {
-    await win.loadFile(path.join(__dirname, targetSplashFile), {
+    await webContents.loadFile(path.join(__dirname, targetSplashFile), {
       query: splashQueryParams,
     });
   } catch (error) {
     console.error("Splash load failed:", error);
+    if (splash?.webContents === webContents) close();
+    return;
   }
 
-  if (!win.isDestroyed()) {
-    win.show();
-  }
-
-  return win;
+  if (!win.isDestroyed()) win.show();
 };
 
 const setSplashStatus = (status, progress) => {
-  if (!splashWindow || splashWindow.isDestroyed()) return;
+  if (!splash || splash.webContents.isDestroyed()) return;
   const serializedProgress = Number.isFinite(progress) ? progress : "undefined";
-  splashWindow.webContents
+  splash.webContents
     .executeJavaScript(
       `window.setSplashStatus && window.setSplashStatus(${JSON.stringify(status)}, ${serializedProgress})`,
     )
     .catch(() => {});
 };
 
-const closeSplashWindow = () => {
-  const win = splashWindow;
-  splashWindow = null;
-  if (win && !win.isDestroyed()) win.close();
-};
-
-// Carry the splash across the two native windows. Decode before showing the main
-// window, but don't wait for animation frames from its throttled hidden renderer.
-async function prepareSplashReveal(splash, main, timeout) {
-  const deadline = Date.now() + timeout;
-  const frame = await splash.webContents.capturePage();
-  if (frame.isEmpty() || main.isDestroyed() || main.isVisible() || Date.now() >= deadline) return;
-  const image = frame.toJPEG(94).toString("base64");
-  main.once("show", () => {
-    main.webContents.executeJavaScript(
-      "document.querySelector('body > .startup-sleeve')?.classList.add('startup-revealing')",
-    ).catch(() => {});
-  });
-  await main.webContents.executeJavaScript(`
-    (async () => {
-      const frame = new Image();
-      frame.src = 'data:image/jpeg;base64,${image}';
-      frame.alt = '';
-      await frame.decode();
-      if (Date.now() >= ${deadline} || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const sleeve = document.createElement('div');
-      sleeve.className = 'startup-sleeve';
-      sleeve.append(frame);
-      const cleanup = () => sleeve.remove();
-      sleeve.onanimationend = sleeve.onanimationcancel = cleanup;
-      setTimeout(cleanup, 2000);
-      document.getElementById('app').before(sleeve);
-    })()
-  `);
-}
 //electron单例
 const gotTheLock = app.requestSingleInstanceLock();
 
@@ -342,13 +302,13 @@ if (!gotTheLock) {
     process.on("uncaughtException", (err) => {
       console.error("Unhandled exception captured:", err);
     });
-    const mainWindowState = createMainWindowState();
-    [kugouMediaSession] = await Promise.all([mediaReady, createSplashWindow(mainWindowState.winOptions)]);
+    kugouMediaSession = await mediaReady;
+    const win = createWindow();
+    await showSplash(win);
+    if (win.isDestroyed()) return;
+    setSplashStatus("正在准备播放器...", 24);
     // ponytail: 启动时只探测一次 dev server；若后续再启动 Vite，需要把这里升级成按次重试或显式开发开关。
     hasDevServer = !app.isPackaged && !require('./src/electron/animationDiagnosticGate.cjs').animationDiagnosticsAllowed(app) && (await isDevServerReachable());
-    setSplashStatus("正在准备播放器...", 24);
-    // 先创建窗口结构（窗口初始为隐藏），让用户能尽快看到界面
-    createWindow(mainWindowState);
     setSplashStatus("正在检查本地数据...", 38);
     // 先完成数据迁移，再启动音乐服务；主界面内容会在服务就绪后加载。
     // 数据迁移：清理旧版可能遗留的不兼容数据
@@ -565,7 +525,7 @@ const createWindow = (winstate = createMainWindowState()) => {
       "./src/assets/icon/" +
         (process.platform === "win32" ? "icon.ico" : "icon.png"),
     ),
-    backgroundColor: resolvedThemeBgColor,
+    backgroundColor: DEFAULT_SPLASH_BG_COLOR,
     //记录窗口大小
     ...winstate.winOptions,
     show: false,
@@ -578,7 +538,6 @@ const createWindow = (winstate = createMainWindowState()) => {
     },
   });
   myWindow = win;
-  installPlayerWindow(win);
   require('./src/electron/audioRecognition').installAudioRecognition(win);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -621,6 +580,8 @@ const createWindow = (winstate = createMainWindowState()) => {
   // 窗口结构创建后由 app.whenReady() 调用；API 请求会在渲染层等待服务就绪。
   loadMainContentRef = () => {
     if (!win || win.isDestroyed()) return;
+    // 启动页显示时空窗口也可能触发 ready-to-show，以播放器文档加载为准。
+    win.webContents.once("dom-ready", () => setSplashStatus("正在加载首页", 90));
     // 开发模式下自动打开 DevTools，便于调试启动时的请求
     if (hasDevServer) {
       win.webContents.openDevTools({ mode: "detach" });
@@ -648,13 +609,11 @@ const createWindow = (winstate = createMainWindowState()) => {
       if (!hasShownMainWindow) {
         console.warn("首页加载超时，使用兜底显示");
         showMainWindow();
-        initPostShowFeatures();
       }
     }, 30000);
   };
 
   let hasShownMainWindow = false;
-  let postShowInitialized = false;
   let mainWindowFallbackTimer = null;
   const showMainWindow = async () => {
     if (!win || win.isDestroyed() || hasShownMainWindow) return;
@@ -662,31 +621,18 @@ const createWindow = (winstate = createMainWindowState()) => {
     clearTimeout(mainWindowFallbackTimer);
     ipcMain.removeListener("startup-ready", onStartupReady);
     setSplashStatus("准备就绪", 100);
-    if (splashWindow && !splashWindow.isDestroyed()) {
+    if (splash) {
       try {
-        const transition = await Promise.race([
-          splashWindow.webContents.executeJavaScript(
-            "window.finishSplash ? window.finishSplash() : undefined",
-          ),
+        await Promise.race([
+          splash.webContents.executeJavaScript("window.finishSplash?.()"),
           new Promise((resolve) => setTimeout(resolve, 5000)),
         ]);
-        if (transition === "reveal" && splashWindow && !splashWindow.isDestroyed()) {
-          const timeout = 200;
-          await Promise.race([
-            prepareSplashReveal(splashWindow, win, timeout),
-            new Promise((resolve) => setTimeout(resolve, timeout)),
-          ]);
-        }
       } catch (_) {}
-    }
-    if (!win || win.isDestroyed()) {
-      closeSplashWindow();
-      return;
-    }
-    win.show();
-    setTimeout(() => {
-      closeSplashWindow();
-    }, 60);
+      splash?.close();
+    } else win.show();
+    if (win.isDestroyed()) return;
+    installPlayerWindow(win);
+    initPostShowFeatures();
     // 微调 macOS 交通灯位置以匹配自定义布局高度
     try {
       if (isMac && typeof win.setTrafficLightPosition === "function") {
@@ -696,8 +642,6 @@ const createWindow = (winstate = createMainWindowState()) => {
   };
 
   const initPostShowFeatures = () => {
-    if (postShowInitialized) return;
-    postShowInitialized = true;
     if (process.resourcesPath.indexOf(path.join("node_modules")) == -1) {
       // macOS: 禁用内置自动更新，改为手动检查（GitHub API）
       if (process.platform === "darwin") {
@@ -760,15 +704,11 @@ const createWindow = (winstate = createMainWindowState()) => {
   const onStartupReady = (event) => {
     if (event.sender !== win.webContents) return;
     showMainWindow();
-    initPostShowFeatures();
   };
   ipcMain.on("startup-ready", onStartupReady);
   win.once("closed", () => {
     clearTimeout(mainWindowFallbackTimer);
     ipcMain.removeListener("startup-ready", onStartupReady);
-  });
-  win.once("ready-to-show", () => {
-    setSplashStatus("正在加载首页", 90);
   });
   win.webContents.on("render-process-gone", (_event, details) => {
     console.error("主窗口渲染进程异常退出:", details);
@@ -865,6 +805,7 @@ const createWindow = (winstate = createMainWindowState()) => {
   if (isCreateMpris && typeof createMpris === "function") {
     createMpris(win);
   }
+  return win;
 };
 
 // 创建桌面歌词窗口

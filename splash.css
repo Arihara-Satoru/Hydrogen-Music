@@ -44,7 +44,6 @@
 body {
   margin: 0;
   overflow: hidden;
-  background: var(--paper);
   color: var(--ink);
   user-select: none;
   font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
@@ -55,6 +54,7 @@ body {
   inset: 0;
   pointer-events: none;
 }
+.sleeve { background: var(--paper); }
 .wash {
   background:
     radial-gradient(ellipse at 65% 44%, var(--tide), transparent 55%),
@@ -210,10 +210,16 @@ footer {
   font: 500 1.12em Consolas, monospace;
 }
 
+@property --startup-radius {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: -19%;
+}
+
 /* Drift, expose the print under the light, then let the remaining movement settle. */
 @media (prefers-reduced-motion: no-preference) {
   .warming .sleeve, .warming .sleeve * { animation-play-state: paused; }
-  .sleeve { animation: appear 340ms ease-out backwards; }
+  .composition { animation: appear 340ms ease-out backwards; }
   .score { animation: drift 2400ms var(--coast) backwards; }
   .turntable { animation: lower 1650ms var(--coast) backwards; }
   .far { animation: flight 2150ms 100ms var(--coast) backwards; }
@@ -229,8 +235,36 @@ footer {
   .label { animation: turn 1980ms var(--coast) backwards, spin 40s 1980ms linear infinite; }
   .gloss { animation: spin 22s linear infinite; }
   .grooves { animation: appear 520ms 800ms ease-out backwards; }
+
+  /* Keep the artwork on its layers when the intro ends mid-reveal. */
+  .score, .turntable, .landscape, .flock { will-change: transform; }
+  body {
+    /* Record centre in the 1200 × 750 print, including its letterboxing. */
+    --spindle: calc(50% + min(15.833vw, 25.333vh)) calc(50% - min(1.833vw, 2.933vh));
+  }
+  /* Prepare the opaque mask at first paint so the reveal only changes its radius. */
+  .sleeve {
+    mask-image: radial-gradient(circle at var(--spindle), transparent var(--startup-radius), black calc(var(--startup-radius) + 19%));
+  }
+  .is-revealing .sleeve, .is-revealing body::after {
+    animation: unfold 840ms cubic-bezier(.34,.13,.4,1) forwards;
+  }
+  .is-revealing body::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--spindle),
+      transparent var(--startup-radius), #fffce78c calc(var(--startup-radius) + 9%),
+      #fffdecce calc(var(--startup-radius) + 9.2%), #fffce748 calc(var(--startup-radius) + 9.5%),
+      transparent calc(var(--startup-radius) + 19%));
+  }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .is-revealing .sleeve { visibility: hidden; }
+}
+
+@keyframes unfold { to { --startup-radius: 101%; } }
 /* Keep the artwork paintable on the first frame, before movement starts. */
 @keyframes appear { from { opacity: .025; } }
 @keyframes lower { from { transform: translate(2%, 2.5%) scale(.89); } }

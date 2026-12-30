@@ -118,6 +118,8 @@ function installPlayerWindow(win, { screen, systemPreferences } = require("elect
   for (const event of ["move", "resize", "show", "restore", "maximize", "unmaximize", "leave-full-screen"]) {
     win.on(event, scheduleDock);
   }
+  // 启动页退出时窗口已经显示，恢复上次保存的贴边位置。
+  if (win.isVisible()) scheduleDock();
   for (const event of ["hide", "minimize", "enter-full-screen", "closed"]) {
     win.on(event, detach);
   }

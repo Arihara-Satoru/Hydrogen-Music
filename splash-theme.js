@@ -111,9 +111,10 @@ if (typeof document !== "undefined") {
     if (finishPromise) return finishPromise;
     renderProgress(100);
     root.classList.add("is-leaving");
-    finishPromise = new Promise((resolve) => {
-      window.setTimeout(resolve, reduceMotion.matches ? 0 : 460);
-    });
+    const [leave] = document.querySelector(".splash-shell").getAnimations();
+    finishPromise = leave && !reduceMotion.matches && !document.hidden
+      ? leave.finished.then(() => {}, () => {})
+      : Promise.resolve();
     return finishPromise;
   };
 

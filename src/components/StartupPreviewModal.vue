@@ -77,7 +77,6 @@ const scale = ref(0.68);
 const currentStageStatus = ref("正在准备播放器...");
 const currentProgress = ref(16);
 const isIframeLoading = ref(true);
-const revealPage = computed(() => selectedThemeKey.value === "dynamic" && !isIframeLoading.value && currentProgress.value === 100);
 
 let sequenceTimers = [];
 let resizeObserver = null;
@@ -227,7 +226,7 @@ const runSimulation = () => {
     const timer = setTimeout(() => {
       currentStageStatus.value = status;
       currentProgress.value = progress;
-      if (revealPage.value) postMessageToIframe("finish");
+      if (selectedThemeKey.value === "dynamic" && progress === 100) postMessageToIframe("finish");
       else postMessageToIframe("status", { status, progress });
     }, delay);
     sequenceTimers.push(timer);
@@ -475,21 +474,19 @@ onBeforeUnmount(() => {
 
                 <!-- Scaled Iframe Viewport -->
                 <div class="stage-scaler" :style="scalerStyle">
-                  <div class="startup-sleeve" :class="{ 'startup-revealing': revealPage }">
-                    <iframe
-                      ref="iframeRef"
-                      :src="currentSplashUrl"
-                      class="splash-iframe"
-                      title="启动动画实时预览"
-                      @load="handleIframeLoaded"
-                    ></iframe>
-                  </div>
                   <img
                     v-if="selectedThemeKey === 'dynamic'"
                     class="startup-page"
                     :src="currentSplashUrl.includes('dark=1') ? darkPage : lightPage"
                     alt="播放器界面示例"
                   />
+                  <iframe
+                    ref="iframeRef"
+                    :src="currentSplashUrl"
+                    class="splash-iframe"
+                    title="启动动画实时预览"
+                    @load="handleIframeLoaded"
+                  ></iframe>
                 </div>
 
                 <!-- Loading overlay -->
@@ -983,13 +980,17 @@ onBeforeUnmount(() => {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
-.splash-iframe {
+.startup-page, .splash-iframe {
   width: 100%;
   height: 100%;
+}
+
+.splash-iframe {
+  position: absolute;
+  inset: 0;
   border: 0;
   display: block;
   pointer-events: none;
-  background: #080a0b;
 }
 
 .stage-loading-overlay {
