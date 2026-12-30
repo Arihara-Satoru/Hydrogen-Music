@@ -27,11 +27,23 @@ respond = async () => ({ status: 1, data: { data: [
 let result = await getBanner()
 assert.equal(calls.length, 1, 'Healthy PC source does not request the fallback')
 assert.equal(result.banners.length, 2, 'Ignore malformed entries and non-image code fields')
-assert.equal(result.banners[0].pic, 'https://adsfile.bssdlbig.kugou.com/banner.jpg?token=abc')
+assert.equal(result.banners[0].pic, 'https://adsfilebssdlbig.kugou.com/banner.jpg?token=abc')
 assert.equal(result.banners[0].targetType, 3000, 'Kugou jump enums must not become NetEase resource types')
 assert.equal(result.banners[0].targetId, '')
 assert.equal(result.banners[0].bannerId, 23)
 assert.equal(result.banners[1].pic, 'https://imge.kugou.com/720/cover.jpg')
+
+respond = async () => ({ data: { ads: [
+    { img_url: '//adsfile.bssdlbig.kugou.com/new/slide.webp?sign=a%2Fb&v=2' },
+    { img_url: 'https://adsfile.bssdlbig.kugou.com/next.jpg' },
+    { img_url: 'https://adsfile.bssdlbig.kugou.com.example.org/other.jpg' },
+] } })
+result = await getBanner()
+assert.deepEqual(Array.from(result.banners, item => item.imageUrl), [
+    'https://adsfilebssdlbig.kugou.com/new/slide.webp?sign=a%2Fb&v=2',
+    'https://adsfilebssdlbig.kugou.com/next.jpg',
+    'https://adsfile.bssdlbig.kugou.com.example.org/other.jpg',
+])
 
 for (const primary of [new Error('TLS ECONNRESET'), { status: 1, data: { data: [] } }, { status: 0 }, { data: { config: {} } }]) {
     calls.length = 0

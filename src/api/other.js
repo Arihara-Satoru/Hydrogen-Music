@@ -254,9 +254,10 @@ function normalizeBanners(data) {
         const image = [item.img_url, item.code, item.pic, item.imageUrl, item.img, item.image]
             .find(value => typeof value === 'string' && /^(https?:)?\/\//i.test(value.trim()))
         if (!image) return []
-        // 酷狗 CDN 支持 HTTPS；保留原查询参数，不附加网易云专用的 param。
+        // 旧域名 adsfile.bssdlbig.kugou.com 的证书不匹配，改用图片路径相同的 HTTPS 域名。
         const pic = image.trim().replace(/^\/\//, 'https://')
             .replace(/^http:\/\/([^/]*\.)?kugou\.com\//i, 'https://$1kugou.com/')
+            .replace(/^https:\/\/adsfile\.bssdlbig\.kugou\.com\//i, 'https://adsfilebssdlbig.kugou.com/')
             .replace(/\{size\}/g, '720')
         return [{
             ...item,
