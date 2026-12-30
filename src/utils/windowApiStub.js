@@ -173,9 +173,9 @@
     onResetLocalStorage: noop,
   };
 
-  // 如果 electronAPI 也未定义，也补充一个空对象避免引用错误
+  // 浏览器预览同样会在 App 挂载时订阅桌面歌词事件。
   if (typeof window.electronAPI === "undefined") {
-    window.electronAPI = {};
+    window.electronAPI = { getCurrentLyricData: noop, onDesktopLyricClosed: noop };
   }
   if (typeof window.playerApi === "undefined") {
     window.playerApi = {

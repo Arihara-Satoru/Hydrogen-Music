@@ -7,17 +7,22 @@ import Comments from '../components/Comments.vue';
 import MusicVideo from '../components/MusicVideo.vue';
 import PlayerVideo from '../components/PlayerVideo.vue';
 import CoverBackdrop from '../components/CoverBackdrop.vue';
-import { ref, watch, nextTick, computed, onUnmounted } from 'vue';
+import { ref, watch, nextTick, computed } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
 import { usePlayerStore } from '../store/playerStore';
 import { useListenTogetherStore } from '../store/listenTogetherStore';
 import { getMusicCommentCount, getMusicComments } from '../api/song';
 import { getDjProgramComments, getDjProgramCommentsNew } from '../api/dj';
 import { resolveImageUrl } from '../utils/imageUtils';
 const playerStore = usePlayerStore();
+const props = defineProps({ compact: Boolean, bar: Boolean });
 
 // 右侧内容切换状态 (0: 歌词, 1: 评论, 2: 歌词候选)
 const rightPanelMode = ref(0);
 const lyricKey = ref(0);
+const roomForTools = useMediaQuery('(width >= 284px) and (height >= 440px)');
+const compactLyrics = ref(false);
+const showPanel = computed(() => !props.compact || (roomForTools.value && (compactLyrics.value || rightPanelMode.value !== 0)));
 
 // 监听面板模式变化，当切换到歌词时刷新歌词组件
 watch(rightPanelMode, (newMode, oldMode) => {
@@ -56,22 +61,17 @@ const showCoverBackdrop = computed(() => {
 });
 
 // 普通播放页与视频控制面板共用同一个入场入口，不能只在 widgetState 变化时重播封面。
-const panelsHidden = computed(() => playerStore.musicVideo && playerStore.videoIsPlaying && !playerStore.playerShow);
+const panelsHidden = computed(() => !props.bar && playerStore.musicVideo && playerStore.videoIsPlaying && !playerStore.playerShow);
 const panelsVisible = computed(() => !playerStore.widgetState && !panelsHidden.value);
 const panelEntered = ref(false);
-// 竖屏不显示左侧外壳，减少动态效果也不播放展开，均不能等待不存在的 animationend。
-const skipPanelEntryQuery = window.matchMedia('(prefers-reduced-motion: reduce), (max-aspect-ratio: 5/6)');
-const skipPanelEntry = ref(skipPanelEntryQuery.matches);
-const updateSkipPanelEntry = event => { skipPanelEntry.value = event.matches; };
-skipPanelEntryQuery.addEventListener('change', updateSkipPanelEntry);
-onUnmounted(() => skipPanelEntryQuery.removeEventListener('change', updateSkipPanelEntry));
+const skipPanelEntry = useMediaQuery('(prefers-reduced-motion: reduce)');
 watch(panelsVisible, () => { panelEntered.value = false; }, { flush: 'sync' });
 const onPanelEntryEnd = event => {
     if (event.target === event.currentTarget && event.animationName.startsWith('player-in')) panelEntered.value = true;
 };
 // 视频画面返回时，等外壳停止改变歌词宽度再滚入，避免 ResizeObserver 立即取消入场。
-const lyricPanelVisible = computed(() => panelsVisible.value && (
-    !playerStore.musicVideo || !playerStore.videoIsPlaying || panelEntered.value || skipPanelEntry.value
+const lyricPanelVisible = computed(() => panelsVisible.value && showPanel.value && (
+    props.compact || !playerStore.musicVideo || !playerStore.videoIsPlaying || panelEntered.value || skipPanelEntry.value
 ));
 
 // 当切到本地歌曲时，若右侧是评论区则自动切回歌词，避免无按钮无法关闭
@@ -234,7 +234,7 @@ watch([currentTrack, isDj], ([song, djMode]) => {
 </script>
 
 <template>
-    <div class="music-player">
+    <div class="music-player" :class="{ compact, bar }">
         <Transition name="fade3">
             <CoverBackdrop v-if="showCoverBackdrop" class="back-drop" :src="coverBgUrl || ''" />
         </Transition>
@@ -246,15 +246,23 @@ watch([currentTrack, isDj], ([song, djMode]) => {
                 'player-hide': panelsHidden,
                 'player-blur': playerStore.videoIsPlaying,
                 'cover-blur': showCoverBackdrop,
+                compact, bar,
+                'with-tools': compact && roomForTools,
+                'panel-open': compact && showPanel,
             }"
             :panel-visible="panelsVisible"
             @animationend="onPanelEntryEnd"
             :comment-count-badge="commentCountBadge"
             v-model:rightPanelMode="rightPanelMode"
-        ></Player>
+        >
+            <button v-if="compact" class="panel-toggle" type="button"
+                :aria-expanded="showPanel" @click="compactLyrics = !showPanel; rightPanelMode = 0">
+                {{ showPanel ? '封面' : isDj ? '简介' : '歌词' }}
+            </button>
+        </Player>
 
         <!-- 右侧面板 -->
-        <div class="right-panel" data-tour="player-lyrics" :class="{ 'panel-hide': panelsHidden }">
+        <div v-show="showPanel" class="right-panel" data-tour="player-lyrics" :class="{ 'panel-hide': panelsHidden }">
             <Transition name="panel-switch" mode="out-in" :duration="{ enter: 400, leave: 300 }">
                 <div class="right-panel-content" :key="rightPanelMode">
                     <ProgramIntro v-if="rightPanelMode === 0 && isDj" key="program-intro" />
@@ -283,15 +291,8 @@ watch([currentTrack, isDj], ([song, djMode]) => {
 </template>
 
 <style scoped lang="scss">
-@media screen and (max-aspect-ratio: 5/6) {
-    .player-container {
-        display: none;
-    }
-    .right-panel {
-        width: 100% !important;
-    }
-}
 .music-player {
+    --player-width: min(42vh, 40vw);
     // 封面入场与左侧外壳共用时序，避免角标在面板展开结束前外扩。
     --player-entry-delay: 200ms;
     --player-entry-duration: 700ms;
@@ -337,7 +338,7 @@ watch([currentTrack, isDj], ([song, djMode]) => {
     .player-container {
         padding: 16px 12px;
         padding-bottom: 4vh;
-        width: 42vh;
+        width: var(--player-width);
         height: 100%;
         background-color: rgba(255, 255, 255, 0.35);
         opacity: 1;
@@ -357,18 +358,18 @@ watch([currentTrack, isDj], ([song, djMode]) => {
                 opacity: 0;
             }
             35% {
-                width: 42vh;
+                width: var(--player-width);
                 height: 0;
             }
             100% {
-                width: 42vh;
+                width: var(--player-width);
                 height: 100%;
                 opacity: 1;
             }
         }
     }
     .player-hide {
-        width: 42vh;
+        width: var(--player-width);
         height: 100%;
         animation: player-hide 0.4s cubic-bezier(0.3, 0.79, 0.55, 0.99) forwards;
         @keyframes player-hide {
@@ -392,7 +393,7 @@ watch([currentTrack, isDj], ([song, djMode]) => {
     }
     .right-panel {
         margin-left: 50px;
-        width: calc(100% - 42vh - 50px);
+        width: calc(100% - var(--player-width) - 50px);
         height: 100%;
         transition: transform 0.6s cubic-bezier(0.3, 0.79, 0.55, 0.99), opacity 0.6s cubic-bezier(0.3, 0.79, 0.55, 0.99);
         position: relative;
@@ -482,7 +483,7 @@ watch([currentTrack, isDj], ([song, djMode]) => {
 @media (prefers-reduced-motion: reduce) {
     .music-player .player-container {
         animation: none;
-        width: 42vh;
+        width: var(--player-width);
         height: 100%;
         opacity: 1;
         transform: none;
@@ -502,4 +503,44 @@ watch([currentTrack, isDj], ([song, djMode]) => {
     }
 }
 
+@media (width < 960px), (height < 672px) {
+    .music-player {
+        padding: 70px 24px 28px;
+        --player-width: clamp(230px, 42vh, 40vw);
+    }
+}
+.music-player.compact {
+    --player-width: min(100%, 760px);
+    --player-entry-delay: 0ms;
+    --player-entry-duration: 0ms;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    justify-items: center;
+    padding: 54px 16px 18px;
+    &:has(.with-tools) { padding-right: 50px; }
+    .player-container, .right-panel {
+        grid-area: 1 / 1;
+        width: var(--player-width);
+        margin: 0;
+    }
+    .player-container { padding: clamp(10px, 2.2vh, 22px); }
+    .right-panel { padding: 12px; }
+    .panel-toggle {
+        font: 12px SourceHanSansCN-Bold;
+        padding: 4px 2px;
+        border: 0;
+        border-bottom: 2px solid currentColor;
+        border-radius: 0;
+        background: transparent !important;
+        &:focus-visible { outline: 2px solid !important; }
+    }
+    @media (height < 280px) { padding: 42px 10px 10px; }
+    &.bar {
+        --player-width: 100%;
+        padding: 0;
+        .player-container {
+            padding: min(10px, 11vh) 43px min(10px, 11vh) min(12px, 4vw);
+        }
+    }
+}
 </style>

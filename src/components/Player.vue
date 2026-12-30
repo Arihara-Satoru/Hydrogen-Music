@@ -692,7 +692,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                 </div>
             </div>
             <div class="player-info">
-                <div class="info-music">
+                <div class="info-music" :title="currentSongDisplayName">
                     <div class="music-name-lable" :class="{ 'music-name-lable-in': playerChangeSong }"></div>
                     <OverflowMarquee
                         class="music-name"
@@ -781,93 +781,96 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                 </div>
 
                 <div class="control">
-                    <svg @click="playLast({ userInitiated: true })" v-delayed-tooltip="'上一首'" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200" viewBox="0 0 200 200" fill="none">
-                        <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
-                        <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
-                            <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
-                            <g mask="url(#bg-mask-0)">
-                                <path id="arrow" style="fill: #cccccc" transform="translate(35.21963688171376 44.356081611360985)  rotate(-90 66.78036311828623 52.999999999999986)" opacity="0" d="" />
-                                <path
-                                    id="arrow"
-                                    style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
-                                    transform="translate(35.21963688171376 44.356081611360985)  rotate(-90 66.78036311828623 52.999999999999986)"
-                                    d="M133.56,105.98L66.78,0L0,106 "
-                                />
+                    <button type="button" aria-label="上一首" @click="playLast({ userInitiated: true })" v-delayed-tooltip="'上一首'">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200" viewBox="0 0 200 200" fill="none">
+                            <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
+                            <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
+                                <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
+                                <g mask="url(#bg-mask-0)">
+                                    <path id="arrow" style="fill: #cccccc" transform="translate(35.21963688171376 44.356081611360985)  rotate(-90 66.78036311828623 52.999999999999986)" opacity="0" d="" />
+                                    <path
+                                        id="arrow"
+                                        style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
+                                        transform="translate(35.21963688171376 44.356081611360985)  rotate(-90 66.78036311828623 52.999999999999986)"
+                                        d="M133.56,105.98L66.78,0L0,106 "
+                                    />
+                                </g>
                             </g>
-                        </g>
-                    </svg>
-                    <svg
-                        v-show="playing"
-                        @click="pauseMusic()"
-                        v-delayed-tooltip="'暂停'"
-                        xmlns="http://www.w3.org/2000/svg"
-                        xmlns:xlink="http://www.w3.org/1999/xlink"
-                        width="200"
-                        height="200"
-                        viewBox="0 0 200 200"
-                        fill="none"
-                    >
-                        <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
-                        <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
-                            <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
-                            <g mask="url(#bg-mask-0)">
-                                <path id="line2" style="fill: #000000" transform="translate(152 24)  rotate(0 0.0005 76)" opacity="1" d="" />
-                                <path
-                                    id="line2"
-                                    style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
-                                    transform="translate(152 24)  rotate(0 0.0005 76)"
-                                    d="M0,0L0,152 "
-                                />
-                                <path id="line1" style="fill: #000000" transform="translate(48 24)  rotate(0 0.0005 76)" opacity="1" d="" />
-                                <path
-                                    id="line1"
-                                    style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
-                                    transform="translate(48 24)  rotate(0 0.0005 76)"
-                                    d="M0,0L0,152 "
-                                />
+                        </svg>
+                    </button>
+                    <button type="button" class="play-toggle" :aria-label="playing ? '暂停' : '播放'"
+                        @click="playing ? pauseMusic() : startMusic({ userInitiated: true })" v-delayed-tooltip="playing ? '暂停' : '播放'">
+                        <svg
+                            v-show="playing"
+                            xmlns="http://www.w3.org/2000/svg"
+                            xmlns:xlink="http://www.w3.org/1999/xlink"
+                            width="200"
+                            height="200"
+                            viewBox="0 0 200 200"
+                            fill="none"
+                        >
+                            <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
+                            <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
+                                <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
+                                <g mask="url(#bg-mask-0)">
+                                    <path id="line2" style="fill: #000000" transform="translate(152 24)  rotate(0 0.0005 76)" opacity="1" d="" />
+                                    <path
+                                        id="line2"
+                                        style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
+                                        transform="translate(152 24)  rotate(0 0.0005 76)"
+                                        d="M0,0L0,152 "
+                                    />
+                                    <path id="line1" style="fill: #000000" transform="translate(48 24)  rotate(0 0.0005 76)" opacity="1" d="" />
+                                    <path
+                                        id="line1"
+                                        style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
+                                        transform="translate(48 24)  rotate(0 0.0005 76)"
+                                        d="M0,0L0,152 "
+                                    />
+                                </g>
                             </g>
-                        </g>
-                    </svg>
-                    <svg
-                        v-show="!playing"
-                        @click="startMusic({ userInitiated: true })"
-                        v-delayed-tooltip="'播放'"
-                        xmlns="http://www.w3.org/2000/svg"
-                        xmlns:xlink="http://www.w3.org/1999/xlink"
-                        width="200"
-                        height="200"
-                        viewBox="0 0 200 200"
-                        fill="none"
-                    >
-                        <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
-                        <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
-                            <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
-                            <g mask="url(#bg-mask-0)">
-                                <path id="三角形 1" fill-rule="evenodd" style="fill: #cccccc" transform="translate(0 12)  rotate(90 88 88)" opacity="0" d="M11.79,132L164.21,132L88,0L11.79,132Z " />
-                                <path
-                                    id="三角形 1"
-                                    style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
-                                    transform="translate(0 12)  rotate(90 88 88)"
-                                    d="M11.79,132L164.21,132L88,0L11.79,132Z "
-                                />
+                        </svg>
+                        <svg
+                            v-show="!playing"
+                            xmlns="http://www.w3.org/2000/svg"
+                            xmlns:xlink="http://www.w3.org/1999/xlink"
+                            width="200"
+                            height="200"
+                            viewBox="0 0 200 200"
+                            fill="none"
+                        >
+                            <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
+                            <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
+                                <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
+                                <g mask="url(#bg-mask-0)">
+                                    <path id="三角形 1" fill-rule="evenodd" style="fill: #cccccc" transform="translate(0 12)  rotate(90 88 88)" opacity="0" d="M11.79,132L164.21,132L88,0L11.79,132Z " />
+                                    <path
+                                        id="三角形 1"
+                                        style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
+                                        transform="translate(0 12)  rotate(90 88 88)"
+                                        d="M11.79,132L164.21,132L88,0L11.79,132Z "
+                                    />
+                                </g>
                             </g>
-                        </g>
-                    </svg>
-                    <svg @click="playNext({ userInitiated: true })" v-delayed-tooltip="'下一首'" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200" viewBox="0 0 200 200" fill="none">
-                        <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
-                        <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
-                            <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
-                            <g mask="url(#bg-mask-0)">
-                                <path id="arrow" style="fill: #cccccc" transform="translate(35.21963688171376 44.356081611360985)  rotate(90 66.78036311828623 52.999999999999986)" opacity="0" d="" />
-                                <path
-                                    id="arrow"
-                                    style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
-                                    transform="translate(35.21963688171376 44.356081611360985)  rotate(90 66.78036311828623 52.999999999999986)"
-                                    d="M133.56,105.98L66.78,0L0,106 "
-                                />
+                        </svg>
+                    </button>
+                    <button type="button" aria-label="下一首" @click="playNext({ userInitiated: true })" v-delayed-tooltip="'下一首'">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200" viewBox="0 0 200 200" fill="none">
+                            <defs><rect id="path_0" x="0" y="0" width="200" height="200" /></defs>
+                            <g opacity="1" transform="translate(0 0)  rotate(0 100 100)">
+                                <mask id="bg-mask-0" fill="white"><use xlink:href="#path_0" /></mask>
+                                <g mask="url(#bg-mask-0)">
+                                    <path id="arrow" style="fill: #cccccc" transform="translate(35.21963688171376 44.356081611360985)  rotate(90 66.78036311828623 52.999999999999986)" opacity="0" d="" />
+                                    <path
+                                        id="arrow"
+                                        style="stroke: currentColor; stroke-width: 8; stroke-opacity: 1; stroke-dasharray: 0 0"
+                                        transform="translate(35.21963688171376 44.356081611360985)  rotate(90 66.78036311828623 52.999999999999986)"
+                                        d="M133.56,105.98L66.78,0L0,106 "
+                                    />
+                                </g>
                             </g>
-                        </g>
-                    </svg>
+                        </svg>
+                    </button>
                 </div>
 
                 <div class="player-voluem" data-tour="player-speed">
@@ -958,6 +961,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 
             </div>
             <div class="song-control" data-tour="player-tools">
+                <slot />
                 <svg
                     v-if="currentSong"
                     @click="songInfoShow = true"
@@ -1503,6 +1507,8 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            // 只在跨过布局断点时换动画，同一种布局内拖动窗口不会反复触发。
+            animation: player-columns 210ms cubic-bezier(.22, .8, .25, 1);
         }
         .player-cover {
             --cover-cue-delay: var(--player-entry-total, 900ms);
@@ -1681,7 +1687,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                 }
                 .music-name-lable {
                     width: 100%;
-                    height: 2.9vh;
+                    height: max(18px, 2.9vh);
                     background-color: black;
                     transition: 0.3s cubic-bezier(0.22, 0.89, 0.58, 0.99);
                     transform: translateX(calc(-100% + 5px));
@@ -1693,7 +1699,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     padding: 0.3vh 0;
                     font-family: SourceHanSansCN-Bold;
                     font-weight: bold;
-                    font-size: 2.4vh;
+                    font-size: max(16px, 2.4vh);
                     color: black;
                 }
                 .music-name-in {
@@ -1725,6 +1731,8 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     }
                 }
                 .music-author {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
                     font-size: clamp(12px, 1.35vh, 14px);
                     line-height: 1.35;
                     letter-spacing: 0.15px;
@@ -1757,7 +1765,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     flex-direction: row;
                     justify-content: space-between;
                     align-items: center;
-                    font: 1.5vh Bender-Bold;
+                    font: max(12px, 1.5vh) Bender-Bold;
                     color: black;
 
                     .chorus-badge {
@@ -1827,12 +1835,12 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 
                 .process {
                     width: 100%;
-                    height: 1.3vh;
+                    height: max(9px, 1.3vh);
                     position: relative;
 
                     .music-progress {
                         width: 100% !important;
-                        height: 1.3vh !important;
+                        height: 100% !important;
                         box-shadow: 0 0 0 0.5px var(--text);
                         transition: 0.2s;
                         :deep(.vue-slider-process),
@@ -1947,31 +1955,33 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                 }
             }
             .control {
-                // margin: 2vh 0;
                 display: flex;
                 flex-direction: row;
                 justify-content: space-evenly;
                 align-items: center;
-                svg {
-                    width: 5vh;
-                    height: 5vh;
-                    transition: 0.2s;
-                    &:hover {
-                        cursor: pointer;
-                    }
-                    &:active {
-                        transform: scale(0.9);
-                    }
+                button {
+                    width: max(32px, 5vh);
+                    aspect-ratio: 1;
+                    padding: 0;
+                    border: 0;
+                    background: transparent !important;
+                    color: var(--text);
+                    border-radius: 0;
+                    transition: transform .15s;
+                    &:hover { transform: scale(1.08); }
+                    &:active { transform: scale(.92); }
+                    &:focus-visible { outline: 2px solid currentColor !important; }
+                    svg { width: 100%; height: 100%; }
                 }
             }
             .player-voluem {
                 position: relative;
                 .voluem {
                     width: 100%;
-                    height: 1.3vh;
+                    height: max(9px, 1.3vh);
                     position: relative;
                     .volume-slider {
-                        height: 1.3vh !important;
+                        height: 100% !important;
                         box-shadow: 0 0 0 0.5px var(--text) !important;
                     }
                     .voluem-outline {
@@ -1992,7 +2002,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     flex-direction: row;
                     justify-content: space-between;
                     align-items: center;
-                    font: 1.5vh Bender-Bold;
+                    font: max(12px, 1.5vh) Bender-Bold;
                     color: black;
 
                     .bar-mode-tabs {
@@ -2004,7 +2014,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 
                     .mode-divider {
                         opacity: 0.32;
-                        font-size: 1.3vh;
+                        font-size: max(11px, 1.3vh);
                         pointer-events: none;
                     }
 
@@ -2036,7 +2046,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 
                     .speed-badge {
                         font-style: normal;
-                        font: 1.15vh Bender-Bold;
+                        font: max(10px, 1.15vh) Bender-Bold;
                         line-height: 1;
                         padding: 0.15vh 0.45vh;
                         background-color: var(--text);
@@ -2077,13 +2087,13 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
                     .speed-preset-chip {
                         appearance: none;
                         min-width: 0;
-                        height: 2.1vh;
+                        height: max(16px, 2.1vh);
                         padding: 0;
                         border: 0.5px solid var(--text) !important;
                         border-radius: 0 !important;
                         background-color: transparent !important;
                         color: var(--text) !important;
-                        font: 1.18vh Bender-Bold;
+                        font: max(10px, 1.18vh) Bender-Bold;
                         letter-spacing: 0.01em;
                         display: inline-flex;
                         align-items: center;
@@ -2372,6 +2382,232 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 
 }
 
+// 让封面使用文字和操作占位后剩余的正方形，矮窗不挤压底部滑杆。
+@media (width < 700px), (height < 672px) {
+    .player-container .player {
+        .player-cover {
+            flex: 1;
+            min-height: 0;
+            container-type: size;
+            display: grid;
+            grid-template: 100% / 100%;
+            place-items: center;
+            .cover-stage { width: min(100cqw, 100cqh); }
+        }
+        .player-control { flex-shrink: 0; min-height: 118px; }
+        .song-control {
+            max-height: calc(100% - 20px);
+            gap: clamp(10px, 2.3vh, 22px);
+            overflow: auto;
+            scrollbar-width: none;
+            > * { flex-shrink: 0; }
+            svg { width: clamp(17px, 2.6vh, 23px); height: auto; }
+        }
+    }
+}
+.player-container.compact:not(.bar) {
+    .border { width: 8px; height: 8px; }
+    .border1, .border2 { top: -4px; }
+    .border3, .border4 { bottom: -4px; }
+    .border1, .border4 { left: -4px; }
+    .border2, .border3 { right: -4px; }
+    .player {
+        .player-body { animation-name: player-stack; }
+        .player-info {
+            margin-top: 0;
+            padding: clamp(6px, 1.7vh, 16px) min(1.5vh, 12px);
+            .info-music {
+                .music-name { margin-left: 12px; font-size: clamp(16px, min(5vw, 3.2vh), 22px); }
+                .music-name-lable { height: 1.1em; }
+            }
+        }
+        .player-control {
+            height: clamp(126px, 30%, 235px);
+            padding: min(1.5vh, 12px);
+            .control button { width: clamp(32px, 6vh, 50px); }
+        }
+        .song-control { display: none; }
+    }
+    &.with-tools .song-control {
+        display: flex;
+        top: 0;
+        bottom: 0;
+        margin-block: auto;
+        height: fit-content;
+        max-height: 100%;
+        padding-block: 4px;
+        animation: none;
+        opacity: 1;
+    }
+    &.panel-open .player-body { visibility: hidden; }
+
+    // 中等横窗左右排列。再窄时保留曲名、进度、切歌和音量。
+    @media (width >= 480px) and (height < 580px) {
+        .player .player-body {
+            animation-name: player-row;
+            display: grid;
+            grid-template: "art info" auto "art controls" auto / min(42%, 80vh) minmax(0, 1fr);
+            align-content: center;
+            column-gap: 2vw;
+            .player-cover { grid-area: art; }
+            .player-info { grid-area: info; }
+            .player-control { grid-area: controls; height: clamp(118px, 40vh, 190px); }
+        }
+    }
+    @media (width < 480px) and (height < 405px) {
+        .player .player-body { animation-name: player-controls; }
+        .player .player-cover { display: none; }
+        .player .player-control { flex: 1; }
+    }
+    @media (height < 280px) {
+        .player .player-body {
+            animation-name: player-short;
+            @media (width >= 480px) { animation-name: player-controls; }
+            .player-control { min-height: 0; height: auto; gap: 8px; }
+            .player-voluem { display: none; }
+            .player-info { padding-block: 0 6px; }
+        }
+    }
+    @media (height < 202px) {
+        .player .player-body {
+            .info-music:last-child, .process-time { display: none; }
+        }
+    }
+    @media (width < 215px) {
+        .player .player-control .player-voluem { display: none; }
+    }
+}
+
+.player-container.compact .playlist-widget-player { display: none; }
+.player-container.bar .player {
+    // 只拖动内层。外壳右侧的留白属于展开按钮，原生拖动区会抢走它的点击。
+    -webkit-app-region: drag;
+    .song-control { display: none; }
+    .player-body {
+        animation-name: player-strip;
+        display: grid;
+        grid-template: "art info keys" minmax(0, 1fr) "art seek keys" auto / min(76vh, 17vw, 112px) minmax(0, 1fr) auto;
+        gap: 0 min(14px, 3vw);
+        align-items: center;
+        padding: 1px;
+        .player-cover {
+            display: grid;
+            grid-area: art;
+            height: 100%;
+            .cover { padding: 0; pointer-events: none; }
+            .cover-corners { display: none; }
+            .cover-stage { transform: none; animation: none; }
+        }
+        .player-info {
+            grid-area: info;
+            padding: 0;
+            .info-music {
+                display: flex;
+                padding: 0;
+                .music-name, .music-author { margin: 0; line-height: 1.35; }
+                .music-name { font-size: clamp(14px, 18vh, 20px); }
+                .music-author { font-size: 12px; pointer-events: none; }
+                .music-author-lable, .music-name-lable { display: none; }
+            }
+        }
+        .player-control { display: contents; }
+        .control, .player-process, .player-voluem { -webkit-app-region: no-drag; }
+        .control {
+            grid-area: keys;
+            gap: min(3px, 1vw);
+            button {
+                width: min(70vh, clamp(25px, 8vw, 38px));
+                padding: min(7px, 1.5vw, 14vh);
+                &.play-toggle {
+                    padding: min(9px, 1.8vw, 16vh);
+                    background: var(--text) !important;
+                    svg path { stroke: var(--bg) !important; }
+                }
+                svg path { stroke-width: 13 !important; fill: none !important; }
+            }
+        }
+        .player-process {
+            grid-area: seek;
+            .process-time { display: none; }
+            .process {
+                height: min(13px, 17vh);
+                .music-progress {
+                    box-shadow: none !important;
+                    display: grid;
+                    align-items: center;
+                    :deep(.vue-slider-rail) {
+                        height: 5px;
+                        background: var(--border);
+                    }
+                    &:hover :deep(.vue-slider-rail) { height: 8px; }
+                }
+            }
+        }
+        .player-voluem, .chorus-track-overlay, .process-time .chorus-badge { display: none; }
+        @media (height >= 104px) {
+            .player-process .process-time { display: flex; }
+        }
+        @media (width >= 430px) and (70px <= height < 104px) {
+            .player-info .info-music:last-child { padding-right: 91px; }
+            .player-process .process-time {
+                display: flex;
+                position: absolute;
+                right: 0;
+                bottom: calc(100% + 4px);
+                gap: 4px;
+                .time-current::after { content: ' /'; opacity: .5; }
+            }
+            .player-process { position: relative; }
+            .player-info { align-self: end; padding-bottom: 4px; }
+        }
+        @media (width >= 660px) and (height >= 68px) {
+            animation-name: player-row;
+            grid-template-columns: min(76vh, 112px) minmax(0, 1fr) auto 155px;
+            grid-template-areas: "art info keys volume" "art seek keys volume";
+            .player-voluem { display: block; grid-area: volume; }
+        }
+        @media (height < 66px) {
+            .player-info .info-music:last-child { display: none; }
+            .player-process .process { height: 7px; }
+            .player-process .process .music-progress :deep(.vue-slider-dot) { height: 7px !important; }
+        }
+        @media (height < 37px) {
+            .player-process { display: none; }
+            .player-info .info-music .music-name { font-size: min(13px, 52vh); }
+        }
+        @media (width < 320px) {
+            animation-name: player-controls;
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas: "info keys" "seek keys";
+            .player-cover { display: none; }
+        }
+        @media (width < 212px) {
+            animation-name: player-short;
+            .control button:not(.play-toggle) { display: none; }
+        }
+    }
+    ~ .border { display: none; }
+}
+
+@keyframes player-columns {
+    from { opacity: .55; transform: translateX(10px); }
+}
+@keyframes player-stack {
+    from { opacity: .55; transform: translateY(8px) scale(.985); }
+}
+@keyframes player-row {
+    from { opacity: .55; transform: translateX(-9px) scale(.99); }
+}
+@keyframes player-controls {
+    from { opacity: .6; transform: translateY(-5px); }
+}
+@keyframes player-short {
+    from { opacity: .6; transform: scale(.975); }
+}
+@keyframes player-strip {
+    from { opacity: .5; transform: translateY(3px) scale(.98); }
+}
+
 .song-info-layer {
     --song-info-width: min(700px, calc(100vw - 200px));
     --song-info-height: min(400px, calc(100vh - 140px));
@@ -2501,6 +2737,19 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 .song-info-corner3 { bottom: -4px; right: -4px; }
 .song-info-corner4 { bottom: -4px; left: -4px; }
 
+@media (width < 700px), (height < 480px) {
+    .song-info-layer {
+        --song-info-width: calc(100vw - 36px);
+        --song-info-height: calc(100vh - 84px);
+        padding: 0;
+    }
+    .song-info-dialog-active { padding: 16px; }
+    .song-info-group dl { grid-template-columns: 70px minmax(0, 1fr); }
+}
+@media (height <= 160px) {
+    .song-info-layer { display: none; }
+}
+
 .song-info-metro-enter-active {
     .song-info-dialog {
         animation: song-info-dialog-in 0.6s entry.$prepare-duration both;
@@ -2571,6 +2820,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .player-container .player .player-body { animation: none !important; }
     .player-container .player .player-cover .cover {
         transition: none;
     }

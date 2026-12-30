@@ -1203,7 +1203,7 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
             width: 100%;
             text-align: left;
             .line {
-                padding: 10px 130px 10px 25px;
+                padding: 10px min(130px, 16%) 10px min(25px, 5%);
                 width: 100%;
                 height: 100%;
                 position: relative;
@@ -1481,7 +1481,8 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
         align-items: center;
         gap: 0.5em;
         white-space: nowrap;
-        font: 1.5vh/1 Bender-Bold, SourceHanSansCN-Bold, sans-serif;
+        max-width: calc(100% - 3vh);
+        font: max(11px, 1.5vh)/1 Bender-Bold, SourceHanSansCN-Bold, sans-serif;
         color: black;
         position: absolute;
         bottom: 0;
@@ -1497,6 +1498,8 @@ if (import.meta.env.VITE_ANIMATION_DIAGNOSTICS === '1' && window.windowApi?.anim
         span {
             display: inline-block;
             line-height: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
     }
 

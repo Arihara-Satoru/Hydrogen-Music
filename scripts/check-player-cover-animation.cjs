@@ -184,9 +184,40 @@ app.whenReady().then(async () => {
       win.setContentSize(width, height);
       await win.webContents.executeJavaScript('restart()');
       const label = `${width}x${height}`;
-      if (width / height <= 5 / 6) {
-        const hidden = await win.webContents.executeJavaScript(`getComputedStyle(document.querySelector('.player-container')).display`);
-        assert.equal(hidden, 'none', `${label}: preserve the portrait layout`);
+      if (width < 700) {
+        const portrait = await win.webContents.executeJavaScript(`(async () => {
+          const shell = document.querySelector('.music-player');
+          shell.classList.add('compact');
+          shell.querySelector('.player-container').classList.add('compact', 'with-tools');
+          await frame();
+          return snapshot();
+        })()`);
+        assert.ok(portrait.cover.width > 0 && portrait.cover.right <= width, `${label}: portrait keeps the cover visible`);
+        assert.ok(portrait.controls.height > 0 && portrait.controls.bottom <= height, `${label}: keep playback controls reachable`);
+        win.setContentSize(458, 88);
+        const bar = await win.webContents.executeJavaScript(`(() => {
+          const shell = document.querySelector('.music-player'), panel = shell.querySelector('.player-container');
+          shell.classList.add('bar');
+          panel.classList.replace('with-tools', 'bar');
+          const title = document.createElement('div');
+          title.className = 'dragBar compact bar';
+          title.innerHTML = '<button class="player-size"></button>';
+          document.body.append(title);
+          const button = title.firstElementChild;
+          // DOM 点击会绕过原生拖动区，必须检查它与按钮的实际边界。
+          const drag = [...shell.querySelectorAll('*')].filter(el => getComputedStyle(el).webkitAppRegion === 'drag');
+          const result = {
+            clickable: getComputedStyle(button).webkitAppRegion === 'no-drag' &&
+              drag.length > 0 && drag.every(el => rect(el).right <= rect(button).x),
+            animation: shell.querySelector('.player-body').getAnimations()[0]?.animationName,
+          };
+          title.remove();
+          shell.classList.remove('compact', 'bar');
+          panel.classList.remove('compact', 'bar');
+          return result;
+        })()`);
+        assert.ok(bar.clickable, 'Native drag regions must stop before the expand button');
+        assert.match(bar.animation, /^player-strip/, 'Changing to the strip starts a layout transition');
         continue;
       }
       const samples = await win.webContents.executeJavaScript(`(async () => {

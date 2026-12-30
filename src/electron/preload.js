@@ -1,6 +1,12 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const { pathToFileURL } = require("url");
 
+ipcRenderer.on("player-edge-slide", (_event, x, y, duration) => {
+  const style = document.documentElement.style;
+  style.setProperty("--player-slide", x || y ? `${x}px ${y}px` : "none");
+  style.setProperty("--player-slide-duration", `${duration}ms`);
+});
+
 function windowMin() {
   ipcRenderer.send("window-min");
 }
@@ -258,6 +264,7 @@ contextBridge.exposeInMainWorld("windowApi", {
   windowMin,
   windowMax,
   windowClose,
+  setMiniPlayer: (mini) => ipcRenderer.send("set-mini-player", mini),
   getWindowMaximizedState,
   onWindowMaximizedChange,
   toRegister,

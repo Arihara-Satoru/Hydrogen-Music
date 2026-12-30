@@ -45,8 +45,7 @@ if (gpuDisabledForDiagnostics) {
 let myWindow = null;
 let lyricWindow = null;
 let forceQuit = false;
-const MAIN_WINDOW_MIN_WIDTH = 1080;
-const MAIN_WINDOW_MIN_HEIGHT = 672;
+const { defaultSize, installPlayerWindow } = require("./src/electron/playerWindow");
 const DEFAULT_SPLASH_BG_COLOR = "#f4f6f8";
 const DEFAULT_SPLASH_THEME = "dynamic";
 const SPLASH_THEMES = new Set([
@@ -113,8 +112,8 @@ const isDevServerReachable = (port = 5173, host = "127.0.0.1") =>
 const createMainWindowState = () => {
   const Winstate = require("electron-win-state").default;
   return new Winstate({
-    defaultWidth: MAIN_WINDOW_MIN_WIDTH,
-    defaultHeight: MAIN_WINDOW_MIN_HEIGHT,
+    defaultWidth: defaultSize.width,
+    defaultHeight: defaultSize.height,
   });
 };
 
@@ -219,8 +218,6 @@ const createSplashWindow = async (mainWindowOptions) => {
   resolvedThemeBgColor = splashBgColor;
 
   const win = new BrowserWindow({
-    minWidth: MAIN_WINDOW_MIN_WIDTH,
-    minHeight: MAIN_WINDOW_MIN_HEIGHT,
     ...mainWindowOptions,
     resizable: false,
     maximizable: false,
@@ -553,8 +550,6 @@ const createWindow = (winstate = createMainWindowState()) => {
       ? "dist-animation-diagnostics/index.html" : "dist/index.html");
   const isMac = process.platform === "darwin";
   const win = new BrowserWindow({
-    minWidth: MAIN_WINDOW_MIN_WIDTH,
-    minHeight: MAIN_WINDOW_MIN_HEIGHT,
     // macOS 使用原生交通灯；其他平台仍用自定义无边框
     frame: isMac ? true : false,
     titleBarStyle: isMac ? "hiddenInset" : undefined,
@@ -580,6 +575,7 @@ const createWindow = (winstate = createMainWindowState()) => {
     },
   });
   myWindow = win;
+  installPlayerWindow(win);
   require('./src/electron/audioRecognition').installAudioRecognition(win);
 
   win.webContents.setWindowOpenHandler(({ url }) => {

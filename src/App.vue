@@ -1,5 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
 import Home from './views/Home.vue';
 import Title from './components/Title.vue';
 import SearchInput from './components/SearchInput.vue';
@@ -40,6 +41,30 @@ const otherStore = useOtherStore();
 const userStore = useUserStore();
 const sirenStore = useSirenStore();
 const route = useRoute();
+const compact = useMediaQuery('(width < 700px), (height < 480px)');
+const bar = useMediaQuery('(height <= 160px)');
+const compactPlayback = computed(() => compact.value && !!playerStore.songList?.length);
+const setMiniPlayer = mini => windowApi.setMiniPlayer?.(mini);
+// 缩小音乐库时临时切到正在播放，放大后回到原来的页面。
+let returnToLibrary = false;
+watch(compactPlayback, active => {
+    if (active) {
+        returnToLibrary = playerStore.widgetState;
+        if (returnToLibrary) {
+            playerStore.widgetState = false;
+            playerStore.lyricShow = true;
+        }
+        playerStore.playlistWidgetShow = false;
+        recognitionOpen.value = false;
+    } else if (returnToLibrary) {
+        playerStore.widgetState = true;
+        playerStore.lyricShow = false;
+        returnToLibrary = false;
+    }
+}, { immediate: true });
+watch(() => playerStore.widgetState, home => {
+    if (home && compactPlayback.value) setMiniPlayer(false);
+});
 const shellLayout = computed(() => resolveAppShellLayout(route.name, playerStore.widgetState));
 const visualizerActive = computed(() => {
     return playerStore.audioVisualizer && playerStore.playerShow && !playerStore.widgetState && !!playerStore.currentMusic;
@@ -142,14 +167,15 @@ const handleTitleBarDoubleClick = () => {
 </script>
 
 <template>
-    <div class="mainWindow" :class="{ 'shell-siren': shellLayout.siren, 'shell-full-window': shellLayout.fullWindow }">
+    <div class="mainWindow" :class="{ 'shell-siren': shellLayout.siren, 'shell-full-window': shellLayout.fullWindow, 'empty-player': compact && !compactPlayback }">
         <Transition name="home">
-            <Home class="home" v-show="playerStore.widgetState"></Home>
+            <Home class="home" v-show="playerStore.widgetState && !compact"></Home>
         </Transition>
+        <button v-if="compact && !compactPlayback" class="open-library" @click="setMiniPlayer(false)">打开音乐库</button>
     </div>
-    <div class="globalWidget" :class="{ 'visualizer-active': visualizerActive, 'shell-siren': shellLayout.siren }">
+    <div v-show="!bar" class="globalWidget" :class="{ 'visualizer-active': visualizerActive, 'shell-siren': shellLayout.siren, compact }">
         <Title class="widget-title"></Title>
-        <AudioVisualizer class="widget-visualizer"></AudioVisualizer>
+        <AudioVisualizer v-if="!bar" class="widget-visualizer"></AudioVisualizer>
         <div class="widget-search" data-tour="search">
             <SearchInput></SearchInput>
             <button
@@ -175,17 +201,25 @@ const handleTitleBarDoubleClick = () => {
             </button>
         </div>
     </div>
-    <div class="dragBar" @dblclick="handleTitleBarDoubleClick">
+    <div class="dragBar" :class="{ compact, bar }" @dblclick="handleTitleBarDoubleClick">
+        <button
+            v-if="playerStore.songList?.length && (!playerStore.widgetState || bar)"
+            class="player-size"
+            :title="bar ? '展开窗口' : '迷你播放器'"
+            :aria-label="bar ? '展开窗口' : '迷你播放器'"
+            @click="setMiniPlayer(!bar)"
+            @dblclick.stop
+        ></button>
         <WindowControl></WindowControl>
     </div>
-    <Transition name="widget">
-        <div class="musicWidget" v-if="playerStore.songList" v-show="playerStore.widgetState">
+    <Transition name="widget" :css="!compact">
+        <div class="musicWidget" v-if="playerStore.songList" v-show="playerStore.widgetState && !compact">
             <MusicWidget></MusicWidget>
         </div>
     </Transition>
-    <Transition name="player">
-        <div class="musicPlayer" v-if="playerStore.songList" v-show="!playerStore.widgetState">
-            <MusicPlayer></MusicPlayer>
+    <Transition name="player" :css="!compact">
+        <div class="musicPlayer" v-if="playerStore.songList?.length" v-show="!playerStore.widgetState">
+            <MusicPlayer :compact="compact" :bar="bar"></MusicPlayer>
         </div>
     </Transition>
     <Transition name="video">
@@ -207,7 +241,7 @@ const handleTitleBarDoubleClick = () => {
             <Update></Update>
         </div>
     </Transition>
-    <OnboardingTour v-if="!recognitionOpen" :scope="onboardingScope"></OnboardingTour>
+    <OnboardingTour v-if="!recognitionOpen && !compact" :scope="onboardingScope"></OnboardingTour>
     <AudioRecognition v-if="recognitionOpen" @close="recognitionOpen = false"></AudioRecognition>
 </template>
 
@@ -452,6 +486,106 @@ html.dark.dynamic-theme .globalWidget .recognition-launcher {
     transform: translate3d(-50%, 0, 0);
     box-shadow: 0 0 15px 2px rgba(189, 189, 189, 0.1);
 }
+.empty-player { -webkit-app-region: drag; }
+// 背景留在原处，控件沿吸附方向滑入工作区边缘。
+.music-player.bar .player-container, .dragBar.bar, .open-library {
+    translate: var(--player-slide, none);
+    transition: translate var(--player-slide-duration, 0ms) cubic-bezier(.333, 0, .667, 1);
+}
+.open-library {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    height: fit-content;
+    padding: 6px 12px;
+    font: 14px SourceHanSansCN-Bold;
+    border-radius: 0;
+    -webkit-app-region: no-drag;
+}
+.dragBar .player-size {
+    position: absolute;
+    top: 13px;
+    right: 145px;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    opacity: .56;
+    -webkit-app-region: no-drag;
+    &::before {
+        content: '';
+        width: 17px;
+        height: 12px;
+        border: 1.5px solid;
+        box-shadow: inset 0 -3px currentColor;
+    }
+    &:hover, &:focus-visible { opacity: 1; }
+    &:focus-visible { outline: 2px solid currentColor !important; }
+}
+@media (width < 940px) {
+    .globalWidget {
+        --visualizer-shift: 0px;
+        .widget-visualizer { display: none; }
+    }
+}
+.globalWidget.compact {
+    top: 8px;
+    left: 18px;
+    z-index: 1002;
+    .title-logo { font-size: 21px; color: var(--text); }
+    .widget-search { display: none; }
+    @media (width >= 520px) {
+        --visualizer-width: min(32vw, 300px);
+        .widget-visualizer { display: inline-flex; }
+    }
+    @media (width < 265px) { display: none; }
+}
+// macOS 左上角留给原生窗口按钮。
+#app:not(:has(.window-control.windows)) .globalWidget.compact { left: 92px; }
+.dragBar.compact {
+    height: 42px;
+    .window-control.windows {
+        top: 7px;
+        right: 6px;
+        width: 96px;
+        div { padding: 7px; }
+        svg { width: 15px; height: 15px; }
+    }
+    .player-size { top: 7px; right: 102px; width: 32px; height: 29px; }
+    &:not(:has(.windows)) .player-size { right: 8px; }
+    @media (width < 175px) {
+        .window-control.windows { display: none; }
+        .player-size { right: 6px; }
+    }
+    &.bar {
+        -webkit-app-region: no-drag;
+        width: 30px;
+        height: min(32px, 100vh);
+        top: 50%;
+        right: 7px;
+        transform: translateY(-50%);
+        .window-control { display: none; }
+        .player-size {
+            inset: 0;
+            height: 100%;
+            width: 100%;
+            &::before {
+                width: 15px;
+                height: 15px;
+                border: 2px solid;
+                box-shadow: none;
+                mask: linear-gradient(90deg, #000 36%, transparent 36% 64%, #000 64%),
+                      linear-gradient(#000 36%, transparent 36% 64%, #000 64%);
+                mask-composite: intersect;
+            }
+        }
+    }
+}
 .musicPlayer {
     width: 100%;
     height: 100%;
@@ -470,6 +604,11 @@ html.dark.dynamic-theme .globalWidget .recognition-launcher {
     bottom: 120px;
     position: fixed;
     z-index: 999;
+    @media (height <= 160px) {
+        bottom: 50%;
+        transform: translateY(50%);
+        pointer-events: none;
+    }
 }
 .update {
     width: 100%;
