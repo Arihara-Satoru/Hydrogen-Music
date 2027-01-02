@@ -33,6 +33,7 @@ const area = { x: -1600, y: 40, width: 1600, height: 900 };
 const desktop = { x: -1350, y: 110, width: 1100, height: 700 };
 let bounds = desktop, pointer = { x: 10, y: 10 }, pinned = false, hidden = false;
 let slide, shape, reduced = false;
+let skipTaskbar = false;
 const systemPreferences = { getAnimationSettings: () => ({ prefersReducedMotion: reduced }) };
 const screen = Object.assign(new EventEmitter(), {
   getDisplayMatching: () => ({ workArea: area }), getCursorScreenPoint: () => pointer,
@@ -51,6 +52,7 @@ const win = Object.assign(new EventEmitter(), {
   setBounds(next) { bounds = next; this.emit('resize'); },
   setPosition(x, y) { bounds = { ...bounds, x, y }; this.emit('move'); },
   setAlwaysOnTop(value) { pinned = value; },
+  setSkipTaskbar(value) { skipTaskbar = value; },
   setShape(rects) { shape = rects[0]; hidden = !!shape; },
   setWindowButtonVisibility() {}, setIgnoreMouseEvents(value) { hidden = value; }, setOpacity() {},
 });
@@ -62,6 +64,8 @@ try {
   const toggle = mini => webContents.ipc.emit('set-mini-player', { senderFrame: webContents.mainFrame }, mini);
   toggle(true);
   assert.deepEqual([bounds.width, bounds.height], [460, 84]);
+  mock.timers.tick(200);
+  assert.equal(skipTaskbar, process.platform === 'win32');
   for (const [x, y, targetX, targetY] of [
     [-960, 47, -960, 40], [-960, 850, -960, 856], [-1595, 450, -1600, 450], [-465, 450, -460, 450],
   ]) {
@@ -101,6 +105,8 @@ try {
   toggle(false);
   assert.ok(!hidden && !pinned && !slide.duration, 'expand cancels the edge clip immediately');
   assert.deepEqual(bounds, desktop);
+  mock.timers.tick(200);
+  assert.equal(skipTaskbar, false);
   const resized = { ...desktop, width: 920, height: 590 };
   win.setBounds(resized);
   toggle(true);

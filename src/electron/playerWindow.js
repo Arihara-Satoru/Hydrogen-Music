@@ -7,6 +7,7 @@ const isDesktop = ([width, height]) => width >= 700 && height >= 480;
 function installPlayerWindow(win, { screen, systemPreferences } = require("electron")) {
   let desktop, settle, poll, slide, reveal;
   let restoreMaximized = false;
+  let skipTaskbar = false;
   const mac = process.platform === "darwin";
 
   function detach() {
@@ -24,6 +25,10 @@ function installPlayerWindow(win, { screen, systemPreferences } = require("elect
     if (!win.isVisible() || win.isMinimized()) return;
     const content = win.getContentSize();
     const bar = content[1] <= 160;
+    if (process.platform === "win32" && bar !== skipTaskbar) {
+      win.setSkipTaskbar(bar);
+      skipTaskbar = bar;
+    }
     if (mac) win.setWindowButtonVisibility(!bar);
     if (win.isMaximized() || win.isFullScreen()) return;
     const bounds = win.getBounds();
